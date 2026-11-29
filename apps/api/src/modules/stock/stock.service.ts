@@ -120,8 +120,9 @@ export class StockService {
 
   private async movement(warehouseId: string, productId: string, batchId: string | null, qty: Decimal, unitCost: Num, doc: DocRef) {
     await q(
-      `INSERT INTO stock_movements(tenant_id, warehouse_id, product_id, batch_id, qty, unit_cost, doc_type, doc_id, created_by)
-       VALUES (app_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8)`,
+      // app.doc_time: لاستيراد بيانات تاريخية فقط؛ في التشغيل العادي وقت الحركة = الآن
+      `INSERT INTO stock_movements(tenant_id, warehouse_id, product_id, batch_id, qty, unit_cost, doc_type, doc_id, created_by, created_at)
+       VALUES (app_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, coalesce(nullif(current_setting('app.doc_time', true), '')::timestamptz, now()))`,
       [warehouseId, productId, batchId, s3(qty), s6(unitCost), doc.type, doc.id, ctx().userId],
     );
   }
