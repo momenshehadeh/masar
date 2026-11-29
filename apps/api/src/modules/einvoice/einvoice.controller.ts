@@ -8,8 +8,8 @@ export class EInvoiceController {
   constructor(private s: EInvoiceService) {}
 
   @Get('status')
-  status() {
-    return { provider: this.s.provider.name, counts: this.s.status() };
+  async status() {
+    return { provider: this.s.provider.name, counts: await this.s.status() };
   }
 
   @Post('process')
