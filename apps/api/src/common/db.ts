@@ -6,6 +6,8 @@ import { config } from '../config';
 types.setTypeParser(1700, (v) => v);
 // bigint (count/sum على bigserial) كنص أيضاً
 types.setTypeParser(20, (v) => v);
+// DATE كنص YYYY-MM-DD بدون تحويل للتوقيت
+types.setTypeParser(1082, (v) => v);
 
 let pool: Pool | null = null;
 export function getPool(): Pool {

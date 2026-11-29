@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } 
 import { z } from 'zod';
 import { audit } from '../../common/audit';
 import { Roles } from '../../common/auth';
-import { q, q1 } from '../../common/db';
+import { ctx, q, q1 } from '../../common/db';
 import { AppError, notFound } from '../../common/errors';
 import { zNonNeg, zPos, zUuid, ZodPipe } from '../../common/zod';
 
@@ -88,7 +88,7 @@ export class CatalogController {
   products(@Query('search') search?: string, @Query('active') active?: string) {
     return q(
       `SELECT p.id, p.sku, p.barcode, p.name, p.category, p.base_unit, p.track_batches, p.is_active,
-              tc.id AS tax_category_id, tc.name AS tax_name, tc.rate AS tax_rate, pc.avg_cost,
+              tc.id AS tax_category_id, tc.name AS tax_name, tc.rate AS tax_rate, CASE WHEN $3 = 'rep' THEN NULL ELSE pc.avg_cost END AS avg_cost,
               (SELECT json_agg(json_build_object('id', u.id, 'name', u.name, 'factor', u.factor::text, 'isBase', u.is_base, 'barcode', u.barcode) ORDER BY u.factor)
                  FROM product_units u WHERE u.product_id = p.id) AS units,
               (SELECT json_agg(json_build_object('priceListId', i.price_list_id, 'unitId', i.unit_id, 'price', i.price::text))
@@ -100,11 +100,16 @@ export class CatalogController {
         WHERE ($1::text IS NULL OR p.name ILIKE '%' || $1 || '%' OR p.sku ILIKE $1 || '%' OR p.barcode = $1)
           AND ($2::boolean IS NULL OR p.is_active = $2)
         ORDER BY p.category NULLS LAST, p.name`,
-      [search || null, active === undefined ? null : active === 'true'],
+      [search || null, active === undefined ? null : active === 'true', ctx().role],
     );
   }
 
   @Get('products/:id')
+  @Roles('sales_manager', 'supervisor', 'accountant', 'storekeeper')
+  async getProduct(@Param('id', ParseUUIDPipe) id: string) {
+    return this.product(id);
+  }
+
   async product(@Param('id', ParseUUIDPipe) id: string) {
     const [p] = await q(`SELECT p.*, pc.avg_cost, pc.valued_qty FROM products p LEFT JOIN product_costs pc ON pc.product_id = p.id WHERE p.id = $1`, [id]);
     if (!p) throw notFound('الصنف');

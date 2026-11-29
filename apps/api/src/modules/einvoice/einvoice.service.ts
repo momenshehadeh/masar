@@ -67,7 +67,7 @@ export class EInvoiceService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** يرسل الفواتير والإشعارات الدائنة المعلّقة للشركة الحالية */
-  async processTenant(limit = 50) {
+  async processTenant(limit = 500) {
     const seller = (await q(`SELECT name, tax_number FROM tenants WHERE id = app_tenant_id()`))[0];
     let sent = 0; let failed = 0;
     const invoices = await q<any>(

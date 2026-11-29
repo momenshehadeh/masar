@@ -151,6 +151,11 @@ export class InvoicesService {
     inv.lines = await q(`SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY line_no`, [id]);
     inv.seller = await q1(`SELECT name, tax_number, commercial_reg, address, phone FROM tenants WHERE id = app_tenant_id()`);
     inv.outstanding = inv.payment_type === 'credit' ? s3(D(inv.total).sub(inv.paid)) : '0.000';
+    if (ctx().role === 'rep') {
+      // التكلفة والربح لا تظهر للمندوب
+      delete inv.cost_total;
+      for (const l of inv.lines) { delete l.unit_cost; delete l.cost_amount; }
+    }
     return inv;
   }
 
@@ -158,7 +163,8 @@ export class InvoicesService {
     const c = ctx();
     const repId = c.role === 'rep' ? c.userId : f.repId ?? null;
     return q(
-      `SELECT i.id, i.number, i.issued_at, i.customer_id, i.customer_name, i.payment_type, i.net_total, i.tax_total, i.total, i.cost_total,
+      `SELECT i.id, i.number, i.issued_at, i.customer_id, i.customer_name, i.payment_type, i.net_total, i.tax_total, i.total,
+              CASE WHEN $9 = 'rep' THEN NULL ELSE i.cost_total END AS cost_total,
               i.einvoice_status, i.outside_geofence, u.full_name AS rep_name,
               coalesce((SELECT sum(amount) FROM payment_allocations pa WHERE pa.invoice_id = i.id), 0) AS paid
          FROM invoices i JOIN users u ON u.id = i.rep_id
@@ -167,7 +173,7 @@ export class InvoicesService {
           AND ($5::text IS NULL OR i.payment_type = $5)
           AND ($6::text IS NULL OR i.number ILIKE '%' || $6 || '%' OR i.customer_name ILIKE '%' || $6 || '%')
         ORDER BY i.issued_at DESC, i.number DESC LIMIT $7 OFFSET $8`,
-      [f.from ?? null, f.to ?? null, f.customerId ?? null, repId, f.paymentType ?? null, f.search || null, Math.min(f.limit ?? 100, 500), f.offset ?? 0],
+      [f.from ?? null, f.to ?? null, f.customerId ?? null, repId, f.paymentType ?? null, f.search || null, Math.min(f.limit ?? 100, 500), f.offset ?? 0, c.role],
     );
   }
 }

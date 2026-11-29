@@ -1,0 +1,72 @@
+'use client';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { Logo } from '@/components/logo';
+import { Button, ErrorBox, Field } from '@/components/ui';
+import { errMsg } from '@/lib/api';
+import { homeFor, useAuth } from '@/lib/auth';
+
+function LoginForm() {
+  const { login, user, ready } = useAuth();
+  const router = useRouter();
+  const params = useSearchParams();
+  const [tenant, setTenant] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    try { setTenant(localStorage.getItem('masar.tenant') ?? ''); } catch { /* ignore */ }
+  }, []);
+  useEffect(() => {
+    if (ready && user) router.replace(homeFor(user.role));
+  }, [ready, user, router]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      const u = await login(tenant, username, password);
+      const next = params.get('next');
+      const home = homeFor(u.role);
+      const ok = next && next.startsWith('/') && !next.startsWith('//') && (u.role === 'rep' ? next.startsWith('/rep') : !next.startsWith('/rep'));
+      router.replace(ok ? next! : home);
+    } catch (err) {
+      setError(errMsg(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-6 sm:p-8">
+      <div className="mb-2 flex flex-col items-center gap-3 text-center">
+        <Logo size={52} />
+        <div>
+          <h1 className="text-2xl font-bold">مسار</h1>
+          <p className="mt-1 text-sm text-muted">المبيعات الميدانية والمخزون والمحاسبة</p>
+        </div>
+      </div>
+      {error && <ErrorBox message={error} />}
+      <Field label="الشركة" hint="رمز الشركة كما زوّدك به المسؤول">
+        <input className="input" dir="ltr" style={{ textAlign: 'right' }} value={tenant} onChange={(e) => setTenant(e.target.value)} required autoCapitalize="none" autoCorrect="off" name="tenant" placeholder="demo" />
+      </Field>
+      <Field label="اسم المستخدم">
+        <input className="input" dir="ltr" style={{ textAlign: 'right' }} value={username} onChange={(e) => setUsername(e.target.value)} required autoCapitalize="none" autoCorrect="off" autoComplete="username" name="username" />
+      </Field>
+      <Field label="كلمة المرور">
+        <input className="input" dir="ltr" style={{ textAlign: 'right' }} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" name="password" />
+      </Field>
+      <Button type="submit" size="lg" className="w-full" loading={busy}>تسجيل الدخول</Button>
+    </form>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-gradient-to-b from-brand-soft to-bg p-4">
+      <Suspense><LoginForm /></Suspense>
+    </main>
+  );
+}

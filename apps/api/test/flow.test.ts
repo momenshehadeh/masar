@@ -117,7 +117,9 @@ describe('الدورة الكاملة: كاش فان', () => {
     expect(cashInvoice.net_total).toBe('13.000');
     expect(cashInvoice.tax_total).toBe('1.760');
     expect(cashInvoice.total).toBe('14.760');
-    expect(cashInvoice.cost_total).toBe('10.067'); // 48 × 0.175 + 10 × 0.166667
+    expect(cashInvoice.cost_total).toBeUndefined(); // التكلفة لا تظهر للمندوب
+    expect(cashInvoice.lines[0].unit_cost).toBeUndefined();
+    expect((await t.owner.get(`/invoices/${cashInvoice.id}`)).body.cost_total).toBe('10.067'); // 48 × 0.175 + 10 × 0.166667
     expect(cashInvoice.einvoice_status).toBe('pending');
     expect(cashInvoice.lines[1].tax_category_code).toBe('ZERO');
 
