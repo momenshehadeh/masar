@@ -1,0 +1,37 @@
+import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { AuthGuard, TenantTransactionInterceptor } from './common/auth';
+import { AllExceptionsFilter } from './common/filter';
+import { AccountingController } from './modules/accounting/accounting.controller';
+import { PostingService } from './modules/accounting/posting.service';
+import { AuthController } from './modules/auth/auth.controller';
+import { CatalogController } from './modules/catalog/catalog.controller';
+import { CustomersController } from './modules/customers/customers.controller';
+import { EInvoiceController } from './modules/einvoice/einvoice.controller';
+import { EInvoiceService } from './modules/einvoice/einvoice.service';
+import { RepController } from './modules/rep/rep.controller';
+import { ReportsController } from './modules/reports/reports.controller';
+import { InvoicesService } from './modules/sales/invoices.service';
+import { PaymentsService } from './modules/sales/payments.service';
+import { ReturnsService } from './modules/sales/returns.service';
+import { SalesController } from './modules/sales/sales.controller';
+import { StockDocsService } from './modules/stock/stock-docs.service';
+import { StockController } from './modules/stock/stock.controller';
+import { StockService } from './modules/stock/stock.service';
+import { UploadsController } from './modules/uploads/uploads.controller';
+import { UsersController } from './modules/users/users.controller';
+import { HealthController } from './health.controller';
+
+@Module({
+  controllers: [
+    HealthController, AuthController, UsersController, CatalogController, CustomersController, StockController, SalesController,
+    RepController, AccountingController, ReportsController, EInvoiceController, UploadsController,
+  ],
+  providers: [
+    PostingService, StockService, StockDocsService, InvoicesService, ReturnsService, PaymentsService, EInvoiceService,
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_INTERCEPTOR, useClass: TenantTransactionInterceptor },
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
+})
+export class AppModule {}

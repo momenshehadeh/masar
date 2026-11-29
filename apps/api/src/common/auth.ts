@@ -1,0 +1,64 @@
+import {
+  CallHandler, CanActivate, createParamDecorator, ExecutionContext, Injectable, NestInterceptor, SetMetadata,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import jwt from 'jsonwebtoken';
+import { from, lastValueFrom, Observable } from 'rxjs';
+import { config } from '../config';
+import { Role, withTenant } from './db';
+import { AppError, forbidden } from './errors';
+
+export interface AuthUser {
+  userId: string;
+  tenantId: string;
+  role: Role;
+  username: string;
+}
+
+const PUBLIC = 'masar:public';
+const ROLES = 'masar:roles';
+
+export const Public = () => SetMetadata(PUBLIC, true);
+/** الأدوار المسموح لها. المالك owner مسموح له دائماً. */
+export const Roles = (...roles: Role[]) => SetMetadata(ROLES, roles);
+
+export const CurrentUser = createParamDecorator((_: unknown, c: ExecutionContext): AuthUser => c.switchToHttp().getRequest().user);
+
+export function signToken(u: AuthUser): string {
+  return jwt.sign({ sub: u.userId, tid: u.tenantId, role: u.role, usr: u.username }, config.jwtSecret, {
+    expiresIn: config.jwtTtl as jwt.SignOptions['expiresIn'],
+  });
+}
+
+@Injectable()
+export class AuthGuard implements CanActivate {
+  constructor(private reflector: Reflector) {}
+
+  canActivate(c: ExecutionContext): boolean {
+    const targets = [c.getHandler(), c.getClass()];
+    if (this.reflector.getAllAndOverride<boolean>(PUBLIC, targets)) return true;
+    const req = c.switchToHttp().getRequest();
+    const header: string | undefined = req.headers.authorization;
+    if (!header?.startsWith('Bearer ')) throw new AppError('UNAUTHENTICATED', 'يجب تسجيل الدخول', 401);
+    try {
+      const p = jwt.verify(header.slice(7), config.jwtSecret) as jwt.JwtPayload;
+      req.user = { userId: p.sub as string, tenantId: p.tid, role: p.role, username: p.usr } satisfies AuthUser;
+    } catch {
+      throw new AppError('UNAUTHENTICATED', 'انتهت الجلسة، سجّل الدخول من جديد', 401);
+    }
+    const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, targets);
+    if (roles && req.user.role !== 'owner' && !roles.includes(req.user.role)) throw forbidden();
+    return true;
+  }
+}
+
+/** كل طلب مصادَق عليه يعمل داخل معاملة واحدة مقيّدة بشركته (RLS). */
+@Injectable()
+export class TenantTransactionInterceptor implements NestInterceptor {
+  intercept(c: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const req = c.switchToHttp().getRequest();
+    const u: AuthUser | undefined = req.user;
+    if (!u) return next.handle();
+    return from(withTenant(u.tenantId, { userId: u.userId, role: u.role, ip: req.ip }, () => lastValueFrom(next.handle(), { defaultValue: undefined })));
+  }
+}
