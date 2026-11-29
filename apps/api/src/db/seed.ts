@@ -83,6 +83,7 @@ const REPS = [
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 async function main() {
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO !== 'true') return;
   const owner = new Pool({ connectionString: config.ownerDatabaseUrl, max: 1 });
   const exists = (await owner.query(`SELECT id FROM tenants WHERE code = 'demo'`)).rows[0];
   await owner.end();

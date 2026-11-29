@@ -25,6 +25,9 @@ export async function migrate(ownerUrl = config.ownerDatabaseUrl, appRole = conf
         throw e;
       }
     }
+    // على قواعد البيانات المُدارة قد يكون دور التطبيق هو نفسه المالك؛ عندها FORCE RLS يحمي الجداول ولا حاجة للمنح
+    const me = (await client.query('SELECT current_user AS u')).rows[0].u;
+    if (me === appRole) return;
     const role = client.escapeIdentifier(appRole);
     await client.query(`
       GRANT USAGE ON SCHEMA public TO ${role};

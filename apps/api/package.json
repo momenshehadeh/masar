@@ -3,14 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && rm -rf dist/db/migrations && cp -r src/db/migrations dist/db/migrations",
     "dev": "node --watch -r @swc-node/register src/main.ts",
     "start": "node dist/main.js",
     "migrate": "node -r @swc-node/register src/db/migrate.ts",
     "seed": "node -r @swc-node/register src/db/seed.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "tenant:create": "node -r @swc-node/register src/modules/tenants/tenant-setup.ts"
+    "tenant:create": "node -r @swc-node/register src/modules/tenants/tenant-setup.ts",
+    "start:prod": "node dist/db/migrate.js && node dist/db/seed.js && node dist/main.js"
   },
   "dependencies": {
     "@nestjs/common": "^11",
@@ -42,5 +43,8 @@
     "typescript": "~5.7",
     "unplugin-swc": "^2.0.0",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

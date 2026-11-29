@@ -17,5 +17,7 @@ export const config = {
   einvoiceProvider: process.env.EINVOICE_PROVIDER ?? 'mock',
   einvoiceIntervalMs: Number(process.env.EINVOICE_INTERVAL_MS ?? 30000),
   timezone: process.env.TZ_NAME ?? 'Asia/Amman',
-  corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
+  // يقبل قائمة مفصولة بفواصل؛ اسم مضيف بدون بروتوكول يُعامل كـ https
+  corsOrigin: (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
+    .split(',').map((o) => o.trim()).filter(Boolean).map((o) => (/^https?:\/\//.test(o) ? o : `https://${o}`)).join(','),
 };
