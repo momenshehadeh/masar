@@ -1,0 +1,8 @@
+**/node_modules
+**/.next
+**/dist
+**/.env
+apps/api/uploads
+**/coverage
+apps/web/screenshots
+.git
