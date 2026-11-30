@@ -1,4 +1,6 @@
 /** غلاف بسيط لـ fetch يتعامل مع التوكن والأخطاء العربية القادمة من الخادم */
+import { BASE_PATH, DEMO, DemoError, demoRequest } from './demo';
+
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/$/, '');
 export const API_ORIGIN = API_URL.replace(/\/api$/, '');
 
@@ -36,6 +38,14 @@ export function clearSession() {
   } catch { /* ignore */ }
 }
 
+function redirectToLogin() {
+  clearSession();
+  if (typeof window === 'undefined') return;
+  const here = window.location.pathname.slice(BASE_PATH.length) || '/';
+  if (here.startsWith('/login')) return;
+  window.location.href = `${BASE_PATH}/login?next=${encodeURIComponent(here + window.location.search)}`;
+}
+
 type Opts = { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal };
 
 export async function api<T = any>(path: string, opts: Opts = {}): Promise<T> {
@@ -47,6 +57,17 @@ export async function api<T = any>(path: string, opts: Opts = {}): Promise<T> {
   else if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(opts.body);
+  }
+  if (DEMO) {
+    try {
+      return (await demoRequest(path, opts.method ?? (body ? 'POST' : 'GET'), opts.body)) as T;
+    } catch (e: any) {
+      if (e instanceof DemoError) {
+        if (e.status === 401 && !path.startsWith('/auth/login')) redirectToLogin();
+        throw new ApiError(e.status, e.code, e.message);
+      }
+      throw new ApiError(0, 'NETWORK', 'تعذّر تحميل بيانات العرض');
+    }
   }
   let res: Response;
   try {
@@ -63,13 +84,7 @@ export async function api<T = any>(path: string, opts: Opts = {}): Promise<T> {
   if (!res.ok) {
     const message = (data && typeof data === 'object' && data.message) || `خطأ ${res.status}`;
     const err = new ApiError(res.status, (data && data.code) || 'ERROR', message, data?.details);
-    if (res.status === 401 && !path.startsWith('/auth/login')) {
-      clearSession();
-      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-        const next = encodeURIComponent(window.location.pathname + window.location.search);
-        window.location.href = `/login?next=${next}`;
-      }
-    }
+    if (res.status === 401 && !path.startsWith('/auth/login')) redirectToLogin();
     throw err;
   }
   return data as T;

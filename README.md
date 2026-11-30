@@ -83,6 +83,19 @@ docker run -p 3000:3000 -e DATABASE_URL=postgres://user:pass@host:5432/masar -e 
 
 يُنصح بربط مجلد دائم على `/data/uploads` حتى لا تضيع الصور المرفوعة.
 
+### نسخة عرض ثابتة للواجهة (GitHub Pages)
+
+الواجهة تقدر تشتغل بدون خادم، وبتقرأ ردوداً مسجّلة من نظام حقيقي شغّال. القراءة فقط، وأي حفظ بيظهر رسالة إنه معطّل.
+
+- البيانات المسجّلة توضع في `apps/web/public/demo` (غير محفوظة في المستودع).
+- البناء:
+
+```bash
+cd apps/web && NEXT_OUTPUT=export NEXT_PUBLIC_DEMO=1 NEXT_PUBLIC_BASE_PATH=/masar npx next build
+```
+
+- الناتج في `apps/web/out`، ويُنشر على فرع `gh-pages`.
+
 ### حسابات البيانات التجريبية
 
 الشركة: `demo`

@@ -5,6 +5,7 @@ import { Logo } from '@/components/logo';
 import { Button, ErrorBox, Field } from '@/components/ui';
 import { errMsg } from '@/lib/api';
 import { homeFor, useAuth } from '@/lib/auth';
+import { DEMO } from '@/lib/demo';
 
 function LoginForm() {
   const { login, user, ready } = useAuth();
@@ -17,6 +18,7 @@ function LoginForm() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (DEMO) { setTenant('demo'); return; }
     try { setTenant(localStorage.getItem('masar.tenant') ?? ''); } catch { /* ignore */ }
   }, []);
   useEffect(() => {
@@ -48,6 +50,19 @@ function LoginForm() {
           <p className="mt-1 text-sm text-muted">المبيعات الميدانية والمخزون والمحاسبة</p>
         </div>
       </div>
+      {DEMO && (
+        <div className="rounded-lg border border-line bg-brand-soft p-3 text-sm">
+          <div className="mb-2 font-medium">نسخة عرض للواجهة — البيانات تجريبية والحفظ معطّل</div>
+          <div className="grid gap-1.5">
+            {[['admin', 'admin12345', 'المالك — لوحة الإدارة'], ['rep1', 'rep12345', 'مندوب — واجهة الموبايل']].map(([u, p, label]) => (
+              <button key={u} type="button" className="flex items-center justify-between rounded-md bg-surface px-3 py-2 text-start hover:ring-1 hover:ring-brand"
+                onClick={() => { setTenant('demo'); setUsername(u); setPassword(p); }}>
+                <span>{label}</span><span className="num text-muted" dir="ltr">{u} / {p}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {error && <ErrorBox message={error} />}
       <Field label="الشركة" hint="رمز الشركة كما زوّدك به المسؤول">
         <input className="input" dir="ltr" style={{ textAlign: 'right' }} value={tenant} onChange={(e) => setTenant(e.target.value)} required autoCapitalize="none" autoCorrect="off" name="tenant" placeholder="demo" />

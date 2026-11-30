@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { BASE_PATH } from './demo';
 import { clearSession, get, getStoredUser, getToken, post, setSession } from './api';
 import type { Role } from './roles';
 
@@ -52,7 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     clearSession();
     setUser(null);
-    window.location.href = '/login';
+    window.location.href = `${BASE_PATH}/login`;
   }, []);
 
   const value = useMemo(() => ({ user, ready, login, logout }), [user, ready, login, logout]);
