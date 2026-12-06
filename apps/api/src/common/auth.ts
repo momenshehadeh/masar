@@ -5,7 +5,7 @@ import { Reflector } from '@nestjs/core';
 import jwt from 'jsonwebtoken';
 import { from, lastValueFrom, Observable } from 'rxjs';
 import { config } from '../config';
-import { Role, withTenant } from './db';
+import { q1, Role, withTenant } from './db';
 import { AppError, forbidden } from './errors';
 
 export interface AuthUser {
@@ -26,6 +26,7 @@ export const CurrentUser = createParamDecorator((_: unknown, c: ExecutionContext
 
 export function signToken(u: AuthUser): string {
   return jwt.sign({ sub: u.userId, tid: u.tenantId, role: u.role, usr: u.username }, config.jwtSecret, {
+    algorithm: 'HS256',
     expiresIn: config.jwtTtl as jwt.SignOptions['expiresIn'],
   });
 }
@@ -41,7 +42,7 @@ export class AuthGuard implements CanActivate {
     const header: string | undefined = req.headers.authorization;
     if (!header?.startsWith('Bearer ')) throw new AppError('UNAUTHENTICATED', 'يجب تسجيل الدخول', 401);
     try {
-      const p = jwt.verify(header.slice(7), config.jwtSecret) as jwt.JwtPayload;
+      const p = jwt.verify(header.slice(7), config.jwtSecret, { algorithms: ['HS256'] }) as jwt.JwtPayload;
       req.user = { userId: p.sub as string, tenantId: p.tid, role: p.role, username: p.usr } satisfies AuthUser;
     } catch {
       throw new AppError('UNAUTHENTICATED', 'انتهت الجلسة، سجّل الدخول من جديد', 401);
@@ -59,6 +60,12 @@ export class TenantTransactionInterceptor implements NestInterceptor {
     const req = c.switchToHttp().getRequest();
     const u: AuthUser | undefined = req.user;
     if (!u) return next.handle();
-    return from(withTenant(u.tenantId, { userId: u.userId, role: u.role, ip: req.ip }, () => lastValueFrom(next.handle(), { defaultValue: undefined })));
+    return from(withTenant(u.tenantId, { userId: u.userId, role: u.role, ip: req.ip }, async () => {
+      // الحساب الموقوف أو الذي تغيّر دوره يفقد جلسته فوراً، لا عند انتهاء صلاحية التوكن
+      const acc = await q1<{ role: Role; active: boolean }>(
+        `SELECT u.role, (u.is_active AND t.is_active) AS active FROM users u JOIN tenants t ON t.id = u.tenant_id WHERE u.id = $1`, [u.userId]);
+      if (!acc || !acc.active || acc.role !== u.role) throw new AppError('UNAUTHENTICATED', 'انتهت الجلسة، سجّل الدخول من جديد', 401);
+      return lastValueFrom(next.handle(), { defaultValue: undefined });
+    }));
   }
 }

@@ -106,7 +106,7 @@ export class ReportsController {
       day: { key: `to_char(i.issued_at, 'YYYY-MM-DD')`, label: `to_char(i.issued_at, 'YYYY-MM-DD')`, join: '' },
       month: { key: `to_char(i.issued_at, 'YYYY-MM')`, label: `to_char(i.issued_at, 'YYYY-MM')`, join: '' },
     };
-    const g = groups[groupBy];
+    const g = Object.hasOwn(groups, groupBy) ? groups[groupBy] : undefined;
     if (!g) throw new AppError('VALIDATION', 'groupBy غير مدعوم');
     // المرتجعات تُربط بنفس المفتاح عبر جدول returns بنفس الأعمدة (rep_id, customer_id, التاريخ)
     const rg = { ...g, key: g.key.replace(/i\./g, 'r.').replace(/issued_at/g, 'decided_at'), label: g.label.replace(/i\./g, 'r.').replace(/issued_at/g, 'decided_at'),

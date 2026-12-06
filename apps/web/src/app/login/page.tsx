@@ -7,6 +7,15 @@ import { errMsg } from '@/lib/api';
 import { homeFor, useAuth } from '@/lib/auth';
 import { DEMO } from '@/lib/demo';
 
+/** يقبل فقط مساراً داخل نفس الموقع، حتى لا يُستغل رابط الدخول للتحويل لموقع خارجي */
+function safeNext(next: string | null): string | null {
+  if (!next || !next.startsWith('/') || next.startsWith('//') || /[\\\s\x00-\x1f]/.test(next)) return null;
+  try {
+    const u = new URL(next, window.location.origin);
+    return u.origin === window.location.origin ? u.pathname + u.search : null;
+  } catch { return null; }
+}
+
 function LoginForm() {
   const { login, user, ready } = useAuth();
   const router = useRouter();
@@ -31,9 +40,9 @@ function LoginForm() {
     setBusy(true);
     try {
       const u = await login(tenant, username, password);
-      const next = params.get('next');
+      const next = safeNext(params.get('next'));
       const home = homeFor(u.role);
-      const ok = next && next.startsWith('/') && !next.startsWith('//') && (u.role === 'rep' ? next.startsWith('/rep') : !next.startsWith('/rep'));
+      const ok = next && (u.role === 'rep' ? next.startsWith('/rep') : !next.startsWith('/rep'));
       router.replace(ok ? next! : home);
     } catch (err) {
       setError(errMsg(err));

@@ -64,9 +64,13 @@ export class StockController {
       if (!van || (warehouseId && warehouseId !== van.id)) throw forbidden();
       warehouseId = van.id;
     }
+    // المندوب لا يرى التكلفة ولا قيمة المخزون
+    const showCost = ctx().role !== 'rep';
     return q(
       `SELECT sb.warehouse_id, w.name AS warehouse_name, p.id AS product_id, p.sku, p.name AS product_name, p.base_unit,
-              sum(sb.qty) AS qty, pc.avg_cost, round(sum(sb.qty) * coalesce(pc.avg_cost, 0), 3) AS value,
+              sum(sb.qty) AS qty,
+              CASE WHEN $2 THEN pc.avg_cost END AS avg_cost,
+              CASE WHEN $2 THEN round(sum(sb.qty) * coalesce(pc.avg_cost, 0), 3) END AS value,
               json_agg(json_build_object('batchId', b.id, 'batchNo', b.batch_no, 'expiryDate', b.expiry_date, 'qty', sb.qty::text) ORDER BY b.expiry_date NULLS LAST)
                 FILTER (WHERE b.id IS NOT NULL) AS batches,
               min(b.expiry_date) AS nearest_expiry
@@ -78,21 +82,26 @@ export class StockController {
         WHERE sb.qty > 0 AND ($1::uuid IS NULL OR sb.warehouse_id = $1)
         GROUP BY sb.warehouse_id, w.name, p.id, p.sku, p.name, p.base_unit, pc.avg_cost
         ORDER BY w.name, p.name`,
-      [warehouseId ?? null],
+      [warehouseId ?? null, showCost],
     );
   }
 
   /** أصناف قريبة من الانتهاء خلال N يوم */
   @Get('stock/expiring')
-  expiring(@Query('days') days = '30') {
+  async expiring(@Query('days') days = '30') {
+    // المندوب يرى سيارته فقط
+    const van = ctx().role === 'rep'
+      ? (await q1<{ id: string }>(`SELECT id FROM warehouses WHERE rep_id = $1 AND type = 'van'`, [ctx().userId]))?.id ?? '00000000-0000-0000-0000-000000000000'
+      : null;
     return q(
       `SELECT w.name AS warehouse_name, p.sku, p.name AS product_name, b.batch_no, b.expiry_date, sb.qty,
               (b.expiry_date - current_date) AS days_left
          FROM stock_balances sb JOIN batches b ON b.id = sb.batch_id JOIN products p ON p.id = sb.product_id
          JOIN warehouses w ON w.id = sb.warehouse_id
         WHERE sb.qty > 0 AND w.type <> 'damaged' AND b.expiry_date <= current_date + $1::int
+          AND ($2::uuid IS NULL OR sb.warehouse_id = $2)
         ORDER BY b.expiry_date`,
-      [Number(days) || 30],
+      [Math.min(Math.max(Number(days) || 30, 1), 3650), van],
     );
   }
 

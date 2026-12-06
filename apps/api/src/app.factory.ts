@@ -12,7 +12,15 @@ export async function createApp(opts: { logger?: boolean } = {}): Promise<INestA
   app.setGlobalPrefix('api');
   app.enableCors({ origin: config.corsOrigin.split(','), credentials: true });
   app.set('trust proxy', 1);
-  app.useStaticAssets(resolve(config.uploadDir), { prefix: '/uploads', index: false });
+  app.useStaticAssets(resolve(config.uploadDir), {
+    prefix: '/uploads', index: false, dotfiles: 'deny', redirect: false,
+    // الملفات المرفوعة تُعرض كصور فقط، ولا يمكن تشغيلها كصفحة أو سكربت
+    setHeaders: (res) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; sandbox");
+      res.setHeader('Cache-Control', 'private, max-age=86400');
+    },
+  });
   // توثيق الواجهات مخفي في الإنتاج إلا إذا طُلب صراحة
   if (process.env.NODE_ENV !== 'production' || process.env.API_DOCS === 'true') {
     const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Masar API').setVersion('0.1.0').addBearerAuth().build());
