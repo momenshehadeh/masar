@@ -1,0 +1,62 @@
+# تشغيل مسار على خادم واحد (AWS EC2 أو أي خادم Linux): قاعدة البيانات + النظام + Caddy للـ HTTPS
+# الأسرار في ملف .env بجانب هذا الملف (ينشئه setup.sh تلقائياً).
+name: masar
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      MASAR_OWNER_PASSWORD: ${MASAR_OWNER_PASSWORD:?}
+      MASAR_APP_PASSWORD: ${MASAR_APP_PASSWORD:?}
+    volumes:
+      - ./init-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d masar"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: masar:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # التطبيق يتصل بدور لا يملك الجداول، فتنطبق عليه سياسات عزل الشركات (RLS)
+      DATABASE_URL: postgres://masar_app:${MASAR_APP_PASSWORD}@db:5432/masar
+      OWNER_DATABASE_URL: postgres://masar_owner:${MASAR_OWNER_PASSWORD}@db:5432/masar
+      APP_DB_ROLE: masar_app
+      JWT_SECRET: ${JWT_SECRET:?}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      PORT: "3000"
+    volumes:
+      - uploads:/data/uploads
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # فارغ = يعمل على عنوان IP عبر http. اسم نطاق = شهادة HTTPS تلقائية مجانية
+      SITE_ADDRESS: ${DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  uploads:
+  caddy-data:
+  caddy-config:

@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Ip, Patch, Post } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { audit } from '../../common/audit';
 import { AuthUser, CurrentUser, Public, Roles, signToken } from '../../common/auth';
 import { getPool, q, q1, withTenant } from '../../common/db';
 import { AppError } from '../../common/errors';
+import { assertLoginAllowed, clearLoginFailures, recordLoginFailure } from '../../common/login-limit';
 import { zNonNeg, ZodPipe } from '../../common/zod';
 
 const loginSchema = z.object({ tenant: z.string().min(2), username: z.string().min(1), password: z.string().min(1) });
@@ -23,17 +24,24 @@ const ME_SQL = `SELECT u.id, u.username, u.full_name, u.role, u.max_discount_pct
 export class AuthController {
   @Public()
   @Post('auth/login')
-  async login(@Body(new ZodPipe(loginSchema)) b: z.infer<typeof loginSchema>) {
-    const fail = new AppError('BAD_CREDENTIALS', 'بيانات الدخول غير صحيحة', 401);
+  async login(@Body(new ZodPipe(loginSchema)) b: z.infer<typeof loginSchema>, @Ip() ip: string) {
+    const account = `${b.tenant.trim().toLowerCase()}/${b.username.trim().toLowerCase()}`;
+    assertLoginAllowed(account, ip ?? '');
+    const fail = () => {
+      recordLoginFailure(account, ip ?? '');
+      return new AppError('BAD_CREDENTIALS', 'بيانات الدخول غير صحيحة', 401);
+    };
     const { rows } = await getPool().query(`SELECT resolve_tenant($1) AS id`, [b.tenant.trim()]);
     const tenantId: string | null = rows[0]?.id;
-    if (!tenantId) throw fail;
-    return withTenant(tenantId, { userId: null, role: null }, async () => {
+    if (!tenantId) throw fail();
+    const result = await withTenant(tenantId, { userId: null, role: null }, async () => {
       const u = await q1<any>(`SELECT id, username, password_hash, role, is_active FROM users WHERE username = lower($1)`, [b.username.trim()]);
-      if (!u || !u.is_active || !(await bcrypt.compare(b.password, u.password_hash))) throw fail;
+      if (!u || !u.is_active || !(await bcrypt.compare(b.password, u.password_hash))) throw fail();
       const user: AuthUser = { userId: u.id, tenantId, role: u.role, username: u.username };
       return { token: signToken(user), user: await q1(ME_SQL, [u.id]) };
     });
+    clearLoginFailures(account);
+    return result;
   }
 
   @Get('auth/me')

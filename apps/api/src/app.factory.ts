@@ -13,7 +13,10 @@ export async function createApp(opts: { logger?: boolean } = {}): Promise<INestA
   app.enableCors({ origin: config.corsOrigin.split(','), credentials: true });
   app.set('trust proxy', 1);
   app.useStaticAssets(resolve(config.uploadDir), { prefix: '/uploads', index: false });
-  const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Masar API').setVersion('0.1.0').addBearerAuth().build());
-  SwaggerModule.setup('api/docs', app, doc);
+  // توثيق الواجهات مخفي في الإنتاج إلا إذا طُلب صراحة
+  if (process.env.NODE_ENV !== 'production' || process.env.API_DOCS === 'true') {
+    const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Masar API').setVersion('0.1.0').addBearerAuth().build());
+    SwaggerModule.setup('api/docs', app, doc);
+  }
   return app;
 }
