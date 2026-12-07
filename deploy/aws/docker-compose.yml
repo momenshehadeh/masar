@@ -36,6 +36,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:?}
       SEED_DEMO: ${SEED_DEMO:-false}
       PORT: "3000"
+      # المساعد الذكي (Amazon Bedrock): يُفعّل بـ enable-ai.sh؛ صلاحيات AWS من دور الخادم، بلا مفاتيح
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_AWS_REGION: ${AI_AWS_REGION:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_HOURLY_LIMIT: ${AI_HOURLY_LIMIT:-30}
     volumes:
       - uploads:/data/uploads
 

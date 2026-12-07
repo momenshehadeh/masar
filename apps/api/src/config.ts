@@ -29,6 +29,14 @@ export const config = {
   einvoiceIntervalMs: Number(process.env.EINVOICE_INTERVAL_MS ?? 30000),
   timezone: process.env.TZ_NAME ?? 'Asia/Amman',
   // يقبل قائمة مفصولة بفواصل؛ اسم مضيف بدون بروتوكول يُعامل كـ https
+  /** المساعد الذكي عبر Amazon Bedrock؛ صلاحيات AWS تأتي من دور الخادم (IAM role) لا من مفاتيح */
+  ai: {
+    enabled: process.env.AI_ENABLED === 'true',
+    region: process.env.AI_AWS_REGION || process.env.AWS_REGION || 'eu-north-1',
+    model: process.env.AI_MODEL || 'anthropic.claude-opus-5-5',
+    fallbackModel: process.env.AI_FALLBACK_MODEL || 'anthropic.claude-opus-4-8',
+    hourlyLimit: Number(process.env.AI_HOURLY_LIMIT ?? 30),
+  },
   corsOrigin: (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
     .split(',').map((o) => o.trim()).filter(Boolean).map((o) => (/^https?:\/\//.test(o) ? o : `https://${o}`)).join(','),
 };

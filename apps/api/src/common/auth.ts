@@ -17,10 +17,13 @@ export interface AuthUser {
 
 const PUBLIC = 'masar:public';
 const ROLES = 'masar:roles';
+const OWN_TX = 'masar:own-tx';
 
 export const Public = () => SetMetadata(PUBLIC, true);
 /** الأدوار المسموح لها. المالك owner مسموح له دائماً. */
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES, roles);
+/** المسار يفتح معاملاته بنفسه (طلبات طويلة لا يجوز أن تمسك اتصالاً بقاعدة البيانات طوال مدتها) */
+export const OwnTransactions = () => SetMetadata(OWN_TX, true);
 
 export const CurrentUser = createParamDecorator((_: unknown, c: ExecutionContext): AuthUser => c.switchToHttp().getRequest().user);
 
@@ -56,16 +59,26 @@ export class AuthGuard implements CanActivate {
 /** كل طلب مصادَق عليه يعمل داخل معاملة واحدة مقيّدة بشركته (RLS). */
 @Injectable()
 export class TenantTransactionInterceptor implements NestInterceptor {
+  constructor(private reflector: Reflector) {}
+
   intercept(c: ExecutionContext, next: CallHandler): Observable<unknown> {
     const req = c.switchToHttp().getRequest();
     const u: AuthUser | undefined = req.user;
     if (!u) return next.handle();
-    return from(withTenant(u.tenantId, { userId: u.userId, role: u.role, ip: req.ip }, async () => {
-      // الحساب الموقوف أو الذي تغيّر دوره يفقد جلسته فوراً، لا عند انتهاء صلاحية التوكن
-      const acc = await q1<{ role: Role; active: boolean }>(
-        `SELECT u.role, (u.is_active AND t.is_active) AS active FROM users u JOIN tenants t ON t.id = u.tenant_id WHERE u.id = $1`, [u.userId]);
-      if (!acc || !acc.active || acc.role !== u.role) throw new AppError('UNAUTHENTICATED', 'انتهت الجلسة، سجّل الدخول من جديد', 401);
+    const scope = { userId: u.userId, role: u.role, ip: req.ip };
+    if (this.reflector.getAllAndOverride<boolean>(OWN_TX, [c.getHandler(), c.getClass()])) {
+      return from(withTenant(u.tenantId, scope, () => assertActive(u)).then(() => lastValueFrom(next.handle(), { defaultValue: undefined })));
+    }
+    return from(withTenant(u.tenantId, scope, async () => {
+      await assertActive(u);
       return lastValueFrom(next.handle(), { defaultValue: undefined });
     }));
   }
+}
+
+/** الحساب الموقوف أو الذي تغيّر دوره يفقد جلسته فوراً، لا عند انتهاء صلاحية التوكن */
+async function assertActive(u: AuthUser) {
+  const acc = await q1<{ role: Role; active: boolean }>(
+    `SELECT u.role, (u.is_active AND t.is_active) AS active FROM users u JOIN tenants t ON t.id = u.tenant_id WHERE u.id = $1`, [u.userId]);
+  if (!acc || !acc.active || acc.role !== u.role) throw new AppError('UNAUTHENTICATED', 'انتهت الجلسة، سجّل الدخول من جديد', 401);
 }

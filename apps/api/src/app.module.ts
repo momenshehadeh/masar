@@ -4,6 +4,8 @@ import { AuthGuard, TenantTransactionInterceptor } from './common/auth';
 import { AllExceptionsFilter } from './common/filter';
 import { AccountingController } from './modules/accounting/accounting.controller';
 import { PostingService } from './modules/accounting/posting.service';
+import { AssistantController } from './modules/assistant/assistant.controller';
+import { AssistantService } from './modules/assistant/assistant.service';
 import { AuthController } from './modules/auth/auth.controller';
 import { CatalogController } from './modules/catalog/catalog.controller';
 import { CustomersController } from './modules/customers/customers.controller';
@@ -25,10 +27,10 @@ import { HealthController } from './health.controller';
 @Module({
   controllers: [
     HealthController, AuthController, UsersController, CatalogController, CustomersController, StockController, SalesController,
-    RepController, AccountingController, ReportsController, EInvoiceController, UploadsController,
+    RepController, AccountingController, ReportsController, EInvoiceController, UploadsController, AssistantController,
   ],
   providers: [
-    PostingService, StockService, StockDocsService, InvoicesService, ReturnsService, PaymentsService, EInvoiceService,
+    PostingService, StockService, StockDocsService, InvoicesService, ReturnsService, PaymentsService, EInvoiceService, AssistantService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_INTERCEPTOR, useClass: TenantTransactionInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

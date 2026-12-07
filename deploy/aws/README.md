@@ -18,6 +18,7 @@
 | `init-roles.sh` | ينشئ دوري قاعدة البيانات عند أول تشغيل |
 | `create-company.sh` | ينشئ شركة حقيقية مع حساب المالك |
 | `set-domain.sh` | يربط اسم نطاق ويفعّل HTTPS |
+| `enable-ai.sh` | يفعّل المساعد الذكي ويفحص الاتصال بـ Amazon Bedrock |
 | `update.sh` | يحدّث لآخر نسخة من الكود (بعد نسخة احتياطية) |
 | `backup.sh` / `restore.sh` | نسخة احتياطية واسترجاع |
 
@@ -150,6 +151,38 @@ Caddy يصدر شهادة HTTPS مجانية من Let's Encrypt ويجددها �
 أول دخول لازم يكون والإنترنت شغّال (يحمّل العملاء والأصناف والأسعار ومخزون السيارة). بعدها يشتغل بدونه. يُفضّل أن يفتح المندوب التطبيق كل صباح وهو على إنترنت بعد تحميل سيارته، حتى يأخذ آخر مخزون وأسعار.
 
 > التطبيق يقبل عنوان IP بدون HTTPS للتجربة فقط. للتشغيل الفعلي اربط النطاق (القسم 6).
+
+## 6.7) المساعد الذكي (Amazon Bedrock)
+
+صفحة **المساعد الذكي** في الموقع تجاوب على أسئلة مثل «كم بعنا اليوم؟» أو «مين العملاء اللي ذممهم أقدم من 90 يوم؟» من بيانات الشركة، وكل مستخدم يسأل فقط عمّا تسمح به صلاحياته. المساعد يقرأ ولا يعدّل شيئاً، والمندوب لا يصل إليه.
+
+يعمل عبر **Amazon Bedrock** (نموذج Claude من Anthropic). البيانات تبقى داخل AWS ولا تُستخدم لتدريب النماذج. الخادم يتصل بصلاحية **دور IAM** مربوط به، فلا توجد مفاتيح أو كلمات سر تُحفظ.
+
+1. **فعّل النموذج:** من الكونسول افتح **Amazon Bedrock** (بنفس منطقة الخادم) ← **Model access** أو **Model catalog** ← اختر **Claude Opus 5.5** من Anthropic ← اطلب الوصول. أول مرة يطلب نموذجاً قصيراً عن استخدامك.
+2. **أنشئ دوراً للخادم:** **IAM ← Roles ← Create role** ← Trusted entity: **AWS service** ← Use case: **EC2** ← Next ← Next ← الاسم `masar-ai` ← **Create role**. ثم افتح الدور ← **Add permissions ← Create inline policy ← JSON** والصق:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{ "Effect": "Allow", "Action": "bedrock-mantle:CreateInference", "Resource": "*" }]
+   }
+   ```
+
+   ← Next ← الاسم `bedrock-claude` ← **Create policy**.
+3. **اربط الدور بالخادم:** **EC2 ← Instances ←** اختر `masar` ← **Actions ← Security ← Modify IAM role** ← `masar-ai` ← **Update IAM role**.
+4. **اسمح للحاوية بقراءة الدور:** **Actions ← Instance settings ← Modify instance metadata options** ← **Metadata response hop limit** = `2` ← **Save**.
+5. **فعّل من الخادم:** ادخل بـ SSH ونفّذ:
+
+   ```bash
+   sudo /opt/masar/deploy/aws/update.sh
+   sudo /opt/masar/deploy/aws/enable-ai.sh
+   ```
+
+   يطبع في النهاية ✅ إذا نجح الاتصال، أو سبب الفشل وما يجب تعديله.
+
+- **التكلفة:** تُحسب على فاتورة AWS حسب حجم كل سؤال، تقريباً 10 إلى 20 سنتاً للسؤال الواحد (راجع أسعار Bedrock لمنطقتك). كل مستخدم محدود بـ 30 سؤالاً في الساعة (`AI_HOURLY_LIMIT` في `.env`). فعّل تنبيه الميزانية من القسم 1.
+- **نموذج أرخص:** أضف في `.env` السطر `AI_MODEL=anthropic.claude-sonnet-5-5` (نصف التكلفة تقريباً) أو `anthropic.claude-haiku-5-5` (الأرخص، أقل دقة في الأسئلة المركّبة)، ثم `sudo docker compose up -d app`. فعّل النموذج نفسه من Bedrock أولاً.
+- **الإيقاف:** `sudo /opt/masar/deploy/aws/enable-ai.sh off`.
 
 ## 7) التشغيل اليومي
 

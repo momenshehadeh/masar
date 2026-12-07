@@ -12,7 +12,7 @@ interface Item { href: string; label: string; icon: string; perm?: Perm; match?:
 interface Group { label?: string; items: Item[] }
 
 const NAV: Group[] = [
-  { items: [{ href: '/dashboard', label: 'لوحة التحكم', icon: 'dashboard' }] },
+  { items: [{ href: '/dashboard', label: 'لوحة التحكم', icon: 'dashboard' }, { href: '/assistant', label: 'المساعد الذكي', icon: 'sparkles' }] },
   {
     label: 'المبيعات',
     items: [
