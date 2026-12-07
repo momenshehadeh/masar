@@ -34,7 +34,7 @@ export default function ReturnPage() {
           <Card bodyClass="p-3"><div className="text-xs text-muted">التكلفة</div><Money v={r.cost_total} cur strong /></Card>
           <Card bodyClass="p-3"><div className="text-xs text-muted">طريقة الاسترداد</div><div className="font-medium">{REFUND_METHOD[r.refund_method]}</div></Card>
           <Card bodyClass="p-3"><div className="text-xs text-muted">الفاتورة الأصلية</div>
-            {r.original_invoice_id ? <Link href={`/invoices/${r.original_invoice_id}`} className="num font-medium text-brand-fg hover:underline">{r.original_invoice_number}</Link> : <span className="text-muted">بدون</span>}
+            {r.original_invoice_id ? (can(user?.role, 'salesView') ? <Link href={`/invoices/${r.original_invoice_id}`} className="num font-medium text-brand-fg hover:underline">{r.original_invoice_number}</Link> : <span className="num font-medium">{r.original_invoice_number}</span>) : <span className="text-muted">بدون</span>}
           </Card>
         </div>
         {(r.reason || r.notes || r.status !== 'pending') && (

@@ -9,8 +9,16 @@ export const ROLE_LABEL: Record<Role, string> = {
   rep: 'مندوب مبيعات',
 };
 
-/** الصلاحيات كما يفرضها الخادم (@Roles) — المالك له كل شيء */
+/**
+ * الصلاحيات كما يفرضها الخادم (@Roles و VIEW في apps/api/src/common/access.ts) — المالك له كل شيء.
+ * *View تحدد ما يظهر في القائمة وما تفتحه الصفحات.
+ */
 const P = {
+  salesView: ['sales_manager', 'supervisor', 'accountant'],
+  returnsView: ['sales_manager', 'supervisor', 'accountant', 'storekeeper'],
+  stockReports: ['sales_manager', 'supervisor', 'accountant', 'storekeeper'],
+  warehousesView: ['sales_manager', 'supervisor', 'storekeeper'],
+  expiringView: ['sales_manager', 'supervisor', 'storekeeper'],
   reports: ['sales_manager', 'supervisor', 'accountant'],
   usersList: ['sales_manager', 'supervisor', 'accountant', 'storekeeper'],
   usersManage: [],
@@ -28,7 +36,7 @@ const P = {
   adjustments: ['storekeeper', 'accountant'],
   returnsDecide: ['supervisor', 'sales_manager'],
   paymentsCreate: ['accountant'],
-  settlements: ['accountant', 'supervisor'],
+  settlements: ['accountant', 'supervisor', 'sales_manager'],
   accounting: ['accountant'],
   einvoice: ['accountant'],
 } satisfies Record<string, Role[]>;

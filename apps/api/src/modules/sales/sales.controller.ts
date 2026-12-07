@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { offlineTime } from '../../common/offline';
+import { VIEW } from '../../common/access';
 import { Roles } from '../../common/auth';
 import { ZodPipe } from '../../common/zod';
 import { InvoiceInput, invoiceSchema, InvoicesService } from './invoices.service';
@@ -15,11 +16,13 @@ export class SalesController {
 
   // ------------------------- invoices -------------------------
   @Get('invoices')
+  @Roles(...VIEW.sales)
   listInvoices(@Query() f: any) {
     return this.invoices.list({ ...f, limit: f.limit ? Number(f.limit) : undefined, offset: f.offset ? Number(f.offset) : undefined });
   }
 
   @Get('invoices/:id')
+  @Roles(...VIEW.sales)
   getInvoice(@Param('id', ParseUUIDPipe) id: string) {
     return this.invoices.get(id);
   }
@@ -32,16 +35,19 @@ export class SalesController {
 
   // ------------------------- returns & damages -------------------------
   @Get('returns/reasons')
+  @Roles(...VIEW.returns)
   reasons() {
     return RETURN_REASONS;
   }
 
   @Get('returns')
+  @Roles(...VIEW.returns)
   listReturns(@Query() f: any) {
     return this.returns.list(f);
   }
 
   @Get('returns/:id')
+  @Roles(...VIEW.returns)
   getReturn(@Param('id', ParseUUIDPipe) id: string) {
     return this.returns.get(id);
   }
@@ -66,11 +72,13 @@ export class SalesController {
 
   // ------------------------- payments -------------------------
   @Get('payments')
+  @Roles(...VIEW.sales)
   listPayments(@Query() f: any) {
     return this.payments.list(f);
   }
 
   @Get('payments/:id')
+  @Roles(...VIEW.sales)
   getPayment(@Param('id', ParseUUIDPipe) id: string) {
     return this.payments.get(id);
   }
@@ -83,19 +91,19 @@ export class SalesController {
 
   // ------------------------- cash settlements -------------------------
   @Get('settlements')
-  @Roles('accountant', 'supervisor')
+  @Roles('accountant', 'supervisor', 'sales_manager')
   listSettlements(@Query('repId') repId?: string) {
     return this.payments.listSettlements(repId);
   }
 
   @Get('settlements/preview/:repId')
-  @Roles('accountant', 'supervisor')
+  @Roles('accountant', 'supervisor', 'sales_manager')
   preview(@Param('repId', ParseUUIDPipe) repId: string) {
     return this.payments.settlementPreview(repId);
   }
 
   @Post('settlements')
-  @Roles('accountant', 'supervisor')
+  @Roles('accountant', 'supervisor', 'sales_manager')
   settle(@Body(new ZodPipe(settlementSchema)) b: z.infer<typeof settlementSchema>) {
     return this.payments.settle(b);
   }

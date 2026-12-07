@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { VIEW } from '../../common/access';
 import { audit } from '../../common/audit';
 import { Roles } from '../../common/auth';
 import { ctx, q, q1 } from '../../common/db';
@@ -36,6 +37,7 @@ export const CUSTOMER_BALANCE_SQL = `(SELECT coalesce(sum(jl.debit - jl.credit),
    JOIN accounts a ON a.id = jl.account_id AND a.system_key = 'AR' WHERE jl.customer_id = c.id)`;
 
 @Controller('customers')
+@Roles(...VIEW.sales)
 export class CustomersController {
   @Get()
   list(@Query('search') search?: string, @Query('regionId') regionId?: string, @Query('repId') repId?: string) {

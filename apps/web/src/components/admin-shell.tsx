@@ -16,11 +16,11 @@ const NAV: Group[] = [
   {
     label: 'المبيعات',
     items: [
-      { href: '/invoices', label: 'الفواتير', icon: 'invoice' },
-      { href: '/returns', label: 'المرتجعات والتوالف', icon: 'return' },
-      { href: '/payments', label: 'التحصيل', icon: 'cash' },
+      { href: '/invoices', label: 'الفواتير', icon: 'invoice', perm: 'salesView' },
+      { href: '/returns', label: 'المرتجعات والتوالف', icon: 'return', perm: 'returnsView' },
+      { href: '/payments', label: 'التحصيل', icon: 'cash', perm: 'salesView' },
       { href: '/settlements', label: 'تسويات المندوبين', icon: 'scale', perm: 'settlements' },
-      { href: '/customers', label: 'العملاء', icon: 'users' },
+      { href: '/customers', label: 'العملاء', icon: 'users', perm: 'salesView' },
     ],
   },
   {
@@ -28,9 +28,9 @@ const NAV: Group[] = [
     items: [
       { href: '/products', label: 'الأصناف', icon: 'tag' },
       { href: '/stock', label: 'أرصدة المخزون', icon: 'box', match: '/stock$' },
-      { href: '/stock/warehouses', label: 'المستودعات والسيارات', icon: 'warehouse' },
+      { href: '/stock/warehouses', label: 'المستودعات والسيارات', icon: 'warehouse', perm: 'warehousesView' },
       { href: '/stock/documents', label: 'مستندات المخزون', icon: 'list', perm: 'stockDocs' },
-      { href: '/stock/expiring', label: 'قريبة الانتهاء', icon: 'clock' },
+      { href: '/stock/expiring', label: 'قريبة الانتهاء', icon: 'clock', perm: 'expiringView' },
     ],
   },
   {
@@ -39,8 +39,8 @@ const NAV: Group[] = [
       { href: '/reports/products', label: 'ربحية الأصناف', icon: 'chart', perm: 'reports' },
       { href: '/reports/sales', label: 'تحليل المبيعات', icon: 'chart', perm: 'reports' },
       { href: '/reports/ar-aging', label: 'أعمار الذمم', icon: 'clock', perm: 'reports' },
-      { href: '/reports/van', label: 'مطابقة السيارة', icon: 'truck', perm: 'reports' },
-      { href: '/reports/returns', label: 'تحليل المرتجعات', icon: 'return', perm: 'reports' },
+      { href: '/reports/van', label: 'مطابقة السيارة', icon: 'truck', perm: 'stockReports' },
+      { href: '/reports/returns', label: 'تحليل المرتجعات', icon: 'return', perm: 'stockReports' },
     ],
   },
   {
@@ -58,6 +58,37 @@ const NAV: Group[] = [
 
 function settingsVisible(role: Parameters<typeof can>[0]) {
   return can(role, 'settingsManage') || can(role, 'taxEdit') || can(role, 'priceListsCreate') || can(role, 'regionsCreate') || can(role, 'einvoice');
+}
+
+/** صفحات خارج القائمة أو أدق منها؛ الأطول أولاً */
+const PAGE_PERMS: Array<[RegExp, Perm]> = [
+  [/^\/customers\/(new|[^/]+\/edit)$/, 'customersEdit'],
+  [/^\/products\/new$/, 'productsEdit'],
+  [/^\/stock\/receipt$/, 'receipts'],
+  [/^\/stock\/transfer$/, 'transfers'],
+  [/^\/stock\/adjustment$/, 'adjustments'],
+  [/^\/accounting\/journal\/new$/, 'accounting'],
+];
+
+function pageAllowed(role: Parameters<typeof can>[0], pathname: string) {
+  if (pathname === '/settings' || pathname.startsWith('/settings/')) return settingsVisible(role);
+  const exact = PAGE_PERMS.find(([re]) => re.test(pathname));
+  if (exact) return can(role, exact[1]);
+  const item = NAV.flatMap((g) => g.items)
+    .filter((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  return !item?.perm || can(role, item.perm);
+}
+
+function NoAccess() {
+  return (
+    <div className="mx-auto mt-16 max-w-md text-center">
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-surface-3 text-muted"><Icon name="lock" size={26} /></div>
+      <h1 className="text-lg font-semibold">هذه الصفحة ليست ضمن صلاحياتك</h1>
+      <p className="mt-1 text-sm text-muted">إذا كنت تحتاجها في عملك، اطلب من مدير النظام تعديل دورك.</p>
+      <Link href="/dashboard" className="mt-5 inline-block text-sm font-medium text-brand-fg hover:underline">الرجوع للرئيسية</Link>
+    </div>
+  );
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -148,7 +179,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <span className="font-bold">مسار</span>
           <span className="truncate text-xs text-muted">{user.tenant_name}</span>
         </header>
-        <main className="print-area mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-6 lg:py-7">{children}</main>
+        <main className="print-area mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-6 lg:py-7">{pageAllowed(user.role, pathname) ? children : <NoAccess />}</main>
       </div>
     </div>
   );

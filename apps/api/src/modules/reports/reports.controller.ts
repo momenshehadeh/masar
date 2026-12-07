@@ -1,4 +1,5 @@
 import { Controller, Get, ParseUUIDPipe, Query } from '@nestjs/common';
+import { VIEW } from '../../common/access';
 import { Roles } from '../../common/auth';
 import { q, q1 } from '../../common/db';
 import { AppError } from '../../common/errors';
@@ -12,7 +13,7 @@ const RET_RANGE = `r.status = 'approved' AND ($1::date IS NULL OR r.decided_at >
  * وهو يطابق مجمل الربح في قائمة الدخل بعد خسائر التوالف.
  */
 @Controller('reports')
-@Roles('sales_manager', 'supervisor', 'accountant')
+@Roles(...VIEW.salesReports)
 export class ReportsController {
   @Get('dashboard')
   async dashboard() {
@@ -159,6 +160,7 @@ export class ReportsController {
 
   /** مطابقة السيارة ليوم: الافتتاحي + المحمّل − المباع + المرتجع − المفرّغ = الختامي */
   @Get('van-reconciliation')
+  @Roles(...VIEW.stockReports)
   async vanReconciliation(@Query('warehouseId', ParseUUIDPipe) warehouseId: string, @Query('date') date?: string) {
     const d = date ?? new Date().toISOString().slice(0, 10);
     const rows = await q(
@@ -185,6 +187,7 @@ export class ReportsController {
 
   /** تحليل المرتجعات والتوالف حسب السبب والصنف والمندوب */
   @Get('returns-analysis')
+  @Roles(...VIEW.stockReports)
   async returnsAnalysis(@Query('from') from?: string, @Query('to') to?: string) {
     const p = [from ?? null, to ?? null];
     const byReason = await q(
