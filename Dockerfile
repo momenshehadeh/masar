@@ -9,6 +9,7 @@ RUN --mount=type=secret,id=ca,required=false \
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY apps/rep/package.json apps/rep/
 # شهادة اختيارية لبيئات خلف بروكسي (لا تؤثر على البناء العادي)
 RUN --mount=type=secret,id=ca,required=false \
     if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
@@ -18,6 +19,8 @@ RUN pnpm --filter @masar/api build
 ENV NEXT_PUBLIC_API_URL=/api \
     API_INTERNAL_URL=http://127.0.0.1:4000 \
     NEXT_TELEMETRY_DISABLED=1
+# تطبيق المندوب (يعمل بدون إنترنت) يُخدم من الواجهة على /app
+RUN REP_BASE=/app/ REP_OUT=../web/public/app pnpm --filter @masar/rep build
 RUN pnpm --filter @masar/web build
 
 FROM node:22-bookworm-slim

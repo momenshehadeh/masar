@@ -5,6 +5,7 @@ import { ctx, q, q1 } from '../../common/db';
 import { AppError, forbidden, notFound } from '../../common/errors';
 import { D, Decimal, s3, sum } from '../../common/money';
 import { nextNumber, SEQ } from '../../common/sequences';
+import { zOccurredAt } from '../../common/offline';
 import { zDate, zNonNeg, zPos, zUuid } from '../../common/zod';
 import { PostingService } from '../accounting/posting.service';
 import { lockCustomer } from './common';
@@ -19,6 +20,7 @@ export const paymentSchema = z.object({
   bankName: z.string().nullable().optional(),
   notes: z.string().max(500).nullable().optional(),
   allocations: z.array(z.object({ invoiceId: zUuid, amount: zPos })).optional(),
+  occurredAt: zOccurredAt,
 });
 
 export const settlementSchema = z.object({

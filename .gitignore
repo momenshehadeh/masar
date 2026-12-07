@@ -9,3 +9,7 @@ apps/web/screenshots
 apps/web/public/demo
 apps/web/out
 deploy/aws/.env
+
+# تطبيق المندوب: ناتج البناء
+apps/rep/dist
+apps/web/public/app

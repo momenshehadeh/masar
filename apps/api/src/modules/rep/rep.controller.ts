@@ -5,8 +5,10 @@ import { Roles } from '../../common/auth';
 import { ctx, q, q1 } from '../../common/db';
 import { AppError } from '../../common/errors';
 import { distanceMeters } from '../../common/geo';
+import { offlineTime, OFFLINE_MAX_AGE_DAYS, zOccurredAt } from '../../common/offline';
 import { zUuid, ZodPipe } from '../../common/zod';
 import { PostingService } from '../accounting/posting.service';
+import { RETURN_REASONS } from '../sales/returns.service';
 import { checkGeofence, lockCustomer, tenant } from '../sales/common';
 
 const NO_SALE_REASONS = ['closed', 'has_stock', 'no_cash', 'owner_absent', 'refused', 'other'] as const;
@@ -16,6 +18,7 @@ const visitSchema = z.object({
   reason: z.enum(NO_SALE_REASONS),
   lat: z.number().nullable().optional(),
   lng: z.number().nullable().optional(),
+  occurredAt: zOccurredAt,
 });
 
 /** واجهات تطبيق المندوب */
@@ -86,6 +89,71 @@ export class RepController {
     );
   }
 
+  /**
+   * كل ما يحتاجه تطبيق المندوب ليعمل بدون إنترنت، في طلب واحد:
+   * العملاء وأرصدتهم، الأصناف ووحداتها ومخزون السيارة، الأسعار، إعدادات البيع، وآخر المستندات.
+   * التطبيق يحسب الأسعار محلياً بنفس قاعدة priceFor، والخادم يعيد الحساب عند المزامنة.
+   */
+  @Get('offline-bundle')
+  async offlineBundle() {
+    const repId = ctx().userId!;
+    const [me, company, van] = await Promise.all([
+      q1(`SELECT id, username, full_name, max_discount_pct FROM users WHERE id = $1`, [repId]),
+      q1(`SELECT code, name, tax_number, commercial_reg, address, phone, prices_include_tax, geofence_m, enforce_geofence, return_auto_approve_limit
+            FROM tenants WHERE id = app_tenant_id()`),
+      q1<{ id: string }>(`SELECT id, name, vehicle_plate FROM warehouses WHERE rep_id = $1 AND type = 'van' AND is_active`, [repId]),
+    ]);
+    const customers = await q<any>(
+      `SELECT c.id, c.code, c.name, c.owner_name, c.phone, c.tax_number, c.address, c.lat, c.lng, c.price_list_id, c.credit_limit,
+              c.payment_terms_days, c.visit_days, r.name AS region_name,
+              (SELECT coalesce(sum(jl.debit - jl.credit), 0) FROM journal_lines jl JOIN accounts a ON a.id = jl.account_id AND a.system_key = 'AR'
+                WHERE jl.customer_id = c.id) AS balance,
+              (SELECT json_agg(v.outcome) FROM visits v WHERE v.customer_id = c.id AND v.rep_id = $1 AND v.visited_at::date = current_date) AS visits_today
+         FROM customers c LEFT JOIN regions r ON r.id = c.region_id
+        WHERE c.is_active AND c.assigned_rep_id = $1
+        ORDER BY c.name`,
+      [repId],
+    );
+    const products = await q(
+      `SELECT p.id, p.sku, p.barcode, p.name, p.category, p.base_unit, tc.rate AS tax_rate,
+              coalesce((SELECT sum(qty) FROM stock_balances sb WHERE sb.warehouse_id = $1 AND sb.product_id = p.id), 0) AS van_qty,
+              (SELECT json_agg(json_build_object('unitId', u.id, 'name', u.name, 'factor', u.factor::text, 'isBase', u.is_base, 'barcode', u.barcode)
+                       ORDER BY u.factor) FROM product_units u WHERE u.product_id = p.id) AS units
+         FROM products p JOIN tax_categories tc ON tc.id = p.tax_category_id
+        WHERE p.is_active
+        ORDER BY p.category NULLS LAST, p.name`,
+      [van?.id ?? null],
+    );
+    const listIds = [...new Set(customers.map((c) => c.price_list_id).filter(Boolean))];
+    const priceLists = await q<{ id: string; is_default: boolean }>(`SELECT id, is_default FROM price_lists WHERE is_default OR id = ANY($1::uuid[])`, [listIds]);
+    const prices = await q(
+      `SELECT i.price_list_id AS "listId", i.product_id AS "productId", i.unit_id AS "unitId", i.price::text AS price
+         FROM price_list_items i WHERE i.price_list_id = ANY($1::uuid[])`,
+      [priceLists.map((l) => l.id)],
+    );
+    const since = `now() - interval '${OFFLINE_MAX_AGE_DAYS * 2} days'`;
+    const [invoices, payments, returns, cash, today] = await Promise.all([
+      q(`SELECT i.id, i.number, i.client_uuid, i.issued_at, i.customer_id, i.customer_name, i.payment_type, i.total,
+                coalesce((SELECT sum(amount) FROM payment_allocations pa WHERE pa.invoice_id = i.id), 0) AS paid
+           FROM invoices i WHERE i.rep_id = $1 AND i.issued_at >= ${since} ORDER BY i.issued_at DESC LIMIT 500`, [repId]),
+      q(`SELECT p.id, p.number, p.client_uuid, p.received_at, p.customer_id, p.method, p.amount
+           FROM payments p WHERE p.rep_id = $1 AND p.received_at >= ${since} ORDER BY p.received_at DESC LIMIT 500`, [repId]),
+      q(`SELECT r.id, r.number, r.client_uuid, r.created_at, r.customer_id, r.kind, r.status, r.total, r.refund_method
+           FROM returns r WHERE r.rep_id = $1 AND r.created_at >= ${since} ORDER BY r.created_at DESC LIMIT 300`, [repId]),
+      this.posting.balance('CASH_REPS', { repId }),
+      q1(`SELECT count(*)::int AS invoices, coalesce(sum(total), 0) AS total FROM invoices WHERE rep_id = $1 AND issued_at::date = current_date`, [repId]),
+    ]);
+    return {
+      serverTime: new Date().toISOString(),
+      me, company, van, customers, products,
+      priceLists: { default: priceLists.find((l) => l.is_default)?.id ?? null, items: prices },
+      returnReasons: RETURN_REASONS,
+      recent: { invoices, payments, returns },
+      cashOnHand: cash.toFixed(3),
+      today,
+    };
+  }
+
   /** زيارة بدون بيع مع السبب */
   @Post('visits')
   async noSale(@Body(new ZodPipe(visitSchema)) b: z.infer<typeof visitSchema>) {
@@ -95,9 +163,9 @@ export class RepController {
     const customer = await lockCustomer(b.customerId);
     const geo = checkGeofence({ ...t, enforce_geofence: false }, customer, b.lat, b.lng);
     const v = await q1(
-      `INSERT INTO visits(tenant_id, client_uuid, rep_id, customer_id, outcome, no_sale_reason, lat, lng, distance_m)
-       VALUES (app_tenant_id(), $1, $2, $3, 'no_sale', $4, $5, $6, $7) RETURNING *`,
-      [b.clientUuid, ctx().userId, customer.id, b.reason, b.lat ?? null, b.lng ?? null, geo.distance],
+      `INSERT INTO visits(tenant_id, client_uuid, rep_id, customer_id, outcome, no_sale_reason, lat, lng, distance_m, visited_at)
+       VALUES (app_tenant_id(), $1, $2, $3, 'no_sale', $4, $5, $6, $7, coalesce($8::timestamptz, now())) RETURNING *`,
+      [b.clientUuid, ctx().userId, customer.id, b.reason, b.lat ?? null, b.lng ?? null, geo.distance, offlineTime(b.occurredAt) ?? null],
     );
     await audit('create', 'visit', v.id, { outcome: 'no_sale', reason: b.reason });
     return v;

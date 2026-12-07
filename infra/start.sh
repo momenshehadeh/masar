@@ -18,7 +18,7 @@ cd /app/apps/api
 node dist/db/migrate.js
 node dist/db/seed.js
 
-PORT=4000 CORS_ORIGIN="${CORS_ORIGIN:-http://localhost:$WEB_PORT}" node dist/main.js &
+PORT=4000 CORS_ORIGIN="${CORS_ORIGIN:-http://localhost:$WEB_PORT,https://localhost,capacitor://localhost}" node dist/main.js &
 API_PID=$!
 
 cd /app/apps/web

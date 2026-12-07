@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { offlineTime } from '../../common/offline';
 import { Roles } from '../../common/auth';
 import { ZodPipe } from '../../common/zod';
 import { InvoiceInput, invoiceSchema, InvoicesService } from './invoices.service';
@@ -26,7 +27,7 @@ export class SalesController {
   @Post('invoices')
   @Roles('rep')
   createInvoice(@Body(new ZodPipe(invoiceSchema)) b: InvoiceInput) {
-    return this.invoices.create(b);
+    return this.invoices.create(b, { issuedAt: offlineTime(b.occurredAt) });
   }
 
   // ------------------------- returns & damages -------------------------
@@ -48,7 +49,7 @@ export class SalesController {
   @Post('returns')
   @Roles('rep')
   createReturn(@Body(new ZodPipe(returnSchema)) b: ReturnInput) {
-    return this.returns.create(b);
+    return this.returns.create(b, { createdAt: offlineTime(b.occurredAt) });
   }
 
   @Post('returns/:id/approve')
@@ -77,7 +78,7 @@ export class SalesController {
   @Post('payments')
   @Roles('rep', 'accountant')
   createPayment(@Body(new ZodPipe(paymentSchema)) b: z.infer<typeof paymentSchema>) {
-    return this.payments.create(b);
+    return this.payments.create(b, { receivedAt: offlineTime(b.occurredAt) });
   }
 
   // ------------------------- cash settlements -------------------------

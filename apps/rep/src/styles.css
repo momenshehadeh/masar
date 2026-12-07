@@ -1,0 +1,5 @@
+@import '../../web/src/app/globals.css';
+@source '../../web/src/components';
+
+html, body { overscroll-behavior-y: none; }
+body { -webkit-tap-highlight-color: transparent; }

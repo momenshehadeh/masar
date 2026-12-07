@@ -83,6 +83,9 @@ function LoginForm() {
         <input className="input" dir="ltr" style={{ textAlign: 'right' }} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" name="password" />
       </Field>
       <Button type="submit" size="lg" className="w-full" loading={busy}>تسجيل الدخول</Button>
+      {!DEMO && (
+        <a href="/app/index.html" className="block text-center text-sm text-brand-fg">مندوب؟ افتح تطبيق المندوب الذي يعمل بدون إنترنت ←</a>
+      )}
     </form>
   );
 }

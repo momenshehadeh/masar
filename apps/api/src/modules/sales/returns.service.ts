@@ -5,6 +5,7 @@ import { ctx, q, q1 } from '../../common/db';
 import { AppError, forbidden, notFound } from '../../common/errors';
 import { calcLine, D, Decimal, r3, s3, s6, sum } from '../../common/money';
 import { nextNumber, SEQ } from '../../common/sequences';
+import { zOccurredAt } from '../../common/offline';
 import { zPos, zUuid } from '../../common/zod';
 import { PostingService } from '../accounting/posting.service';
 import { priceFor } from '../catalog/pricing';
@@ -27,6 +28,7 @@ export const returnSchema = z.object({
   notes: z.string().max(500).nullable().optional(),
   lat: z.number().nullable().optional(),
   lng: z.number().nullable().optional(),
+  occurredAt: zOccurredAt,
   lines: z.array(z.object({
     productId: zUuid,
     unitId: zUuid.optional(),

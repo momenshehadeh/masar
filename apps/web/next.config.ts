@@ -43,6 +43,8 @@ const nextConfig: NextConfig = {
   output: staticExport ? 'export' : process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   ...(staticExport ? { basePath, trailingSlash: true, images: { unoptimized: true } } : {}),
   env: apiUrl ? { NEXT_PUBLIC_API_URL: apiUrl } : {},
+  // تطبيق المندوب المبني في public/app: صفحة واحدة تُفتح من index.html حتى يغطيها عامل الخدمة
+  ...(!staticExport ? { async redirects() { return [{ source: '/app', destination: '/app/index.html', permanent: false }]; } } : {}),
   ...(!staticExport && process.env.NODE_ENV === 'production'
     ? { async headers() { return [{ source: '/:path*', headers: securityHeaders() }]; } }
     : {}),
