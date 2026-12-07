@@ -42,7 +42,7 @@
 | **Application and OS Images** | **Ubuntu** ← Ubuntu Server **24.04 LTS** (64-bit x86) |
 | **Instance type** | **t3.small** (2 vCPU، 2GB) — الحد الأدنى المريح. لعدد مستخدمين أكبر: t3.medium |
 | **Key pair** | Create new key pair ← اسمه `masar-key` ← نزّل الملف واحفظه (للدخول بـ SSH، اختياري) |
-| **Network settings** ← Edit | فعّل: **Allow SSH traffic from: My IP**، و**Allow HTTPS traffic from the internet**، و**Allow HTTP traffic from the internet** |
+| **Network settings** ← Edit | فعّل: **Allow SSH traffic from: Anywhere** (زر **Connect** في المتصفح يدخل من عناوين أمازون، فـ My IP يمنعه؛ الدخول بالمفتاح فقط بدون كلمة مرور)، و**Allow HTTPS traffic from the internet**، و**Allow HTTP traffic from the internet** |
 | **Configure storage** | **30 GiB**، النوع **gp3** |
 
 ثم افتح **Advanced details** وانزل لآخر حقل **User data**، والصق هذا كما هو:
@@ -190,7 +190,7 @@ Caddy يصدر شهادة HTTPS مجانية من Let's Encrypt ويجددها �
 
 ## 9) قائمة الأمان
 
-- [ ] SSH مفتوح لعنوانك فقط (My IP)، وHTTP/HTTPS للجميع.
+- [ ] الدخول بـ SSH بالمفتاح فقط، وHTTP/HTTPS للجميع.
 - [ ] نطاق مع HTTPS قبل ما يبدأ المندوبون العمل الفعلي.
 - [ ] كلمات مرور قوية لكل المستخدمين، وتغيير كلمات مرور الشركة التجريبية أو عدم تفعيلها.
 - [ ] تنبيه ميزانية في AWS Billing.
