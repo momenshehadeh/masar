@@ -40,7 +40,7 @@ describe('المساعد الذكي', () => {
   afterAll(async () => { await shutdown(app); });
 
   it('مغلق افتراضياً: 503 وواجهة الحالة تقول ذلك', async () => {
-    expect((await t.acc.get('/assistant/status')).body).toEqual({ enabled: false });
+    expect((await t.acc.get('/assistant/status')).body).toEqual({ enabled: false, featureOn: true });
     expect((await t.acc.post('/assistant/chat', { messages: ask })).status).toBe(503);
   });
 

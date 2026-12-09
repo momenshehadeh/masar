@@ -16,7 +16,7 @@ const settingsSchema = z.object({
 }).partial();
 
 const ME_SQL = `SELECT u.id, u.username, u.full_name, u.role, u.max_discount_pct, w.id AS van_id, w.name AS van_name,
-                       t.code AS tenant_code, t.name AS tenant_name
+                       t.code AS tenant_code, t.name AS tenant_name, t.features
                   FROM users u JOIN tenants t ON t.id = u.tenant_id
                   LEFT JOIN warehouses w ON w.rep_id = u.id AND w.type = 'van' WHERE u.id = $1`;
 

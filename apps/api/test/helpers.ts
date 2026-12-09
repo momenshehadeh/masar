@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { createApp } from '../src/app.factory';
 import { closePool } from '../src/common/db';
+import { ALL_FEATURES, Feature } from '../src/common/features';
 import { createTenant } from '../src/modules/tenants/tenant-setup';
 
 export const uuid = () => randomUUID();
@@ -33,8 +34,8 @@ export class Api {
 }
 
 /** ينشئ شركة بإعداد كامل للاختبار ويعيد واجهات لكل دور */
-export async function setupTenant(app: INestApplication, code: string) {
-  await createTenant({ code, name: `شركة ${code}`, taxNumber: '12345678', owner: { username: 'admin', fullName: 'المدير', password: 'admin-pass-1' } });
+export async function setupTenant(app: INestApplication, code: string, features: Feature[] = ALL_FEATURES) {
+  await createTenant({ code, name: `شركة ${code}`, taxNumber: '12345678', owner: { username: 'admin', fullName: 'المدير', password: 'admin-pass-1' }, features });
   const anon = new Api(app);
   const owner = await anon.as(code, 'admin', 'admin-pass-1');
   const mk = async (username: string, role: string, extra: object = {}) => {

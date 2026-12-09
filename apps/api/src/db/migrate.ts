@@ -35,6 +35,10 @@ export async function migrate(ownerUrl = config.ownerDatabaseUrl, appRole = conf
       REVOKE ALL ON schema_migrations FROM ${role};
       GRANT DELETE ON price_list_items, product_units TO ${role};
       GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${role};
+      -- الشركة تعدّل إعداداتها فقط؛ مزاياها ورمزها وحالتها تدار من المنصة باتصال المالك
+      REVOKE INSERT, UPDATE ON tenants FROM ${role};
+      GRANT UPDATE (name, tax_number, commercial_reg, address, phone, prices_include_tax, geofence_m, enforce_geofence,
+                    return_auto_approve_limit) ON tenants TO ${role};
       GRANT EXECUTE ON FUNCTION resolve_tenant(text), active_tenant_ids(), app_tenant_id() TO ${role};
     `);
   } finally {

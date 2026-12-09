@@ -19,6 +19,7 @@ import { PaymentsService } from '../modules/sales/payments.service';
 import { ReturnsService } from '../modules/sales/returns.service';
 import { StockDocsService } from '../modules/stock/stock-docs.service';
 import { StockService } from '../modules/stock/stock.service';
+import { ALL_FEATURES } from '../common/features';
 import { createTenant } from '../modules/tenants/tenant-setup';
 import bcrypt from 'bcryptjs';
 
@@ -94,6 +95,7 @@ async function main() {
   const tenantId = await createTenant({
     code: 'demo', name: 'شركة مسار التجريبية للتوزيع', taxNumber: '000000000', address: 'عمّان - الأردن', phone: '06-0000000',
     owner: { username: 'admin', fullName: 'المدير العام', password: 'admin12345' },
+    features: ALL_FEATURES,
   });
   const posting = new PostingService();
   const stock = new StockService();

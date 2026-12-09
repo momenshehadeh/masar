@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post, Req } from '@nestjs/common';
 import { z } from 'zod';
 import { AuthUser, CurrentUser, OwnTransactions, Roles } from '../../common/auth';
+import { hasFeature } from '../../common/features';
 import { ZodPipe } from '../../common/zod';
 import { AssistantService } from './assistant.service';
 
@@ -16,8 +17,8 @@ export class AssistantController {
   constructor(private assistant: AssistantService) {}
 
   @Get('status')
-  status() {
-    return { enabled: this.assistant.enabled };
+  async status() {
+    return { enabled: this.assistant.enabled, featureOn: await hasFeature('ai_assistant') };
   }
 
   @Post('chat')

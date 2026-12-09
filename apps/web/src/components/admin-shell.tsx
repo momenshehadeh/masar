@@ -2,17 +2,19 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { useAuth } from '@/lib/auth';
+import { Me, useAuth } from '@/lib/auth';
+import { DEMO } from '@/lib/demo';
 import { can, Perm, ROLE_LABEL } from '@/lib/roles';
 import { Icon } from './icons';
 import { Logo } from './logo';
 import { cx, Spinner } from './ui';
 
-interface Item { href: string; label: string; icon: string; perm?: Perm; match?: string }
+/** feature: ميزة إضافية لا تظهر إلا للشركات المفعّلة لها */
+interface Item { href: string; label: string; icon: string; perm?: Perm; feature?: string; match?: string }
 interface Group { label?: string; items: Item[] }
 
 const NAV: Group[] = [
-  { items: [{ href: '/dashboard', label: 'لوحة التحكم', icon: 'dashboard' }, { href: '/assistant', label: 'المساعد الذكي', icon: 'sparkles' }] },
+  { items: [{ href: '/dashboard', label: 'لوحة التحكم', icon: 'dashboard' }, { href: '/assistant', label: 'المساعد الذكي', icon: 'sparkles', feature: 'ai_assistant' }] },
   {
     label: 'المبيعات',
     items: [
@@ -70,22 +72,35 @@ const PAGE_PERMS: Array<[RegExp, Perm]> = [
   [/^\/accounting\/journal\/new$/, 'accounting'],
 ];
 
-function pageAllowed(role: Parameters<typeof can>[0], pathname: string) {
-  if (pathname === '/settings' || pathname.startsWith('/settings/')) return settingsVisible(role);
+// نسخة العرض تعرض كل المزايا
+const featureOn = (user: Me, f?: string) => !f || DEMO || (user.features ?? []).includes(f);
+
+function pageAccess(user: Me, pathname: string): 'ok' | 'role' | 'feature' {
+  if (pathname === '/settings' || pathname.startsWith('/settings/')) return settingsVisible(user.role) ? 'ok' : 'role';
   const exact = PAGE_PERMS.find(([re]) => re.test(pathname));
-  if (exact) return can(role, exact[1]);
+  if (exact) return can(user.role, exact[1]) ? 'ok' : 'role';
   const item = NAV.flatMap((g) => g.items)
     .filter((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0];
-  return !item?.perm || can(role, item.perm);
+  if (item?.perm && !can(user.role, item.perm)) return 'role';
+  return featureOn(user, item?.feature) ? 'ok' : 'feature';
 }
 
-function NoAccess() {
+function NoAccess({ reason }: { reason: 'role' | 'feature' }) {
   return (
     <div className="mx-auto mt-16 max-w-md text-center">
       <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-surface-3 text-muted"><Icon name="lock" size={26} /></div>
-      <h1 className="text-lg font-semibold">هذه الصفحة ليست ضمن صلاحياتك</h1>
-      <p className="mt-1 text-sm text-muted">إذا كنت تحتاجها في عملك، اطلب من مدير النظام تعديل دورك.</p>
+      {reason === 'role' ? (
+        <>
+          <h1 className="text-lg font-semibold">هذه الصفحة ليست ضمن صلاحياتك</h1>
+          <p className="mt-1 text-sm text-muted">إذا كنت تحتاجها في عملك، اطلب من مدير النظام تعديل دورك.</p>
+        </>
+      ) : (
+        <>
+          <h1 className="text-lg font-semibold">هذه الميزة غير مفعّلة لشركتك</h1>
+          <p className="mt-1 text-sm text-muted">هي ميزة إضافية فوق النظام الأساسي. تواصل معنا لتفعيلها.</p>
+        </>
+      )}
       <Link href="/dashboard" className="mt-5 inline-block text-sm font-medium text-brand-fg hover:underline">الرجوع للرئيسية</Link>
     </div>
   );
@@ -107,7 +122,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const groups = useMemo(() => {
     if (!user) return [];
-    const gs = NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(user.role, i.perm)) })).filter((g) => g.items.length);
+    const gs = NAV.map((g) => ({ ...g, items: g.items.filter((i) => (!i.perm || can(user.role, i.perm)) && featureOn(user, i.feature)) }))
+      .filter((g) => g.items.length);
     if (settingsVisible(user.role)) gs.push({ label: 'النظام', items: [{ href: '/settings', label: 'الإعدادات', icon: 'settings' }] });
     return gs;
   }, [user]);
@@ -179,7 +195,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <span className="font-bold">مسار</span>
           <span className="truncate text-xs text-muted">{user.tenant_name}</span>
         </header>
-        <main className="print-area mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-6 lg:py-7">{pageAllowed(user.role, pathname) ? children : <NoAccess />}</main>
+        <main className="print-area mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-6 lg:py-7">{(() => { const a = pageAccess(user, pathname); return a === 'ok' ? children : <NoAccess reason={a} />; })()}</main>
       </div>
     </div>
   );

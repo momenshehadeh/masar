@@ -14,6 +14,8 @@ export interface Me {
   van_name: string | null;
   tenant_code: string;
   tenant_name: string;
+  /** المزايا الإضافية المفعّلة لشركته */
+  features?: string[];
 }
 
 interface AuthCtx {

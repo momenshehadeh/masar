@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { Pool } from 'pg';
 import { config } from '../../config';
 import { q, q1, withTenant } from '../../common/db';
+import { Feature, isFeature } from '../../common/features';
 import { DEFAULT_ACCOUNTS } from '../accounting/chart';
 
 export interface NewTenant {
@@ -11,6 +12,8 @@ export interface NewTenant {
   address?: string;
   phone?: string;
   owner: { username: string; fullName: string; password: string };
+  /** المزايا الإضافية؛ الافتراضي النظام الأساسي فقط */
+  features?: Feature[];
 }
 
 /**
@@ -22,8 +25,8 @@ export async function createTenant(t: NewTenant, ownerUrl = config.ownerDatabase
   const pool = new Pool({ connectionString: ownerUrl, max: 1 });
   try {
     const { rows } = await pool.query(
-      `INSERT INTO tenants(code, name, tax_number, address, phone) VALUES (lower($1), $2, $3, $4, $5) RETURNING id`,
-      [t.code, t.name, t.taxNumber ?? null, t.address ?? null, t.phone ?? null],
+      `INSERT INTO tenants(code, name, tax_number, address, phone, features) VALUES (lower($1), $2, $3, $4, $5, $6) RETURNING id`,
+      [t.code, t.name, t.taxNumber ?? null, t.address ?? null, t.phone ?? null, t.features ?? []],
     );
     const tenantId: string = rows[0].id;
     await withTenant(tenantId, { userId: null, role: null }, async () => {
@@ -53,9 +56,15 @@ if (require.main === module) {
   const arg = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : undefined; };
   const code = arg('code'); const name = arg('name'); const user = arg('owner') ?? 'admin'; const pass = arg('password');
   if (!code || !name || !pass) {
-    console.error('usage: pnpm tenant:create --code acme --name "شركة" --owner admin --password <min 8 chars>');
+    console.error('usage: pnpm tenant:create --code acme --name "شركة" --owner admin --password <min 8 chars> [--features ai_assistant]');
     process.exit(1);
   }
-  createTenant({ code, name, taxNumber: arg('tax'), owner: { username: user, fullName: 'المدير العام', password: pass } })
+  const features = (arg('features') ?? '').split(',').map((f) => f.trim()).filter(Boolean);
+  const unknown = features.filter((f) => !isFeature(f));
+  if (unknown.length) {
+    console.error(`unknown features: ${unknown.join(', ')}`);
+    process.exit(1);
+  }
+  createTenant({ code, name, taxNumber: arg('tax'), owner: { username: user, fullName: 'المدير العام', password: pass }, features: features as Feature[] })
     .then((id) => console.log(`tenant created: ${id}`)).catch((e) => { console.error(e.message); process.exit(1); });
 }

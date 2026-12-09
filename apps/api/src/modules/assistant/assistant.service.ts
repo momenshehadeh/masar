@@ -5,6 +5,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AuthUser } from '../../common/auth';
 import { q1, withTenant } from '../../common/db';
 import { AppError } from '../../common/errors';
+import { assertFeature } from '../../common/features';
 import { config } from '../../config';
 import { PostingService } from '../accounting/posting.service';
 import { InvoicesService } from '../sales/invoices.service';
@@ -55,7 +56,10 @@ export class AssistantService {
     this.throttle(user.userId);
 
     const scope = { userId: user.userId, role: user.role, ip };
-    const company = await withTenant(user.tenantId, scope, () => q1<{ name: string }>(`SELECT name FROM tenants WHERE id = $1`, [user.tenantId]));
+    const company = await withTenant(user.tenantId, scope, async () => {
+      await assertFeature('ai_assistant');
+      return q1<{ name: string }>(`SELECT name FROM tenants WHERE id = $1`, [user.tenantId]);
+    });
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone }).format(new Date());
     const system = `${SYSTEM}\n\nCompany: ${company?.name ?? '-'}. User role: ${ROLE_AR[user.role] ?? user.role}. Today is ${today} (Asia/Amman).`;
     const tools = toolsFor(user.role);
