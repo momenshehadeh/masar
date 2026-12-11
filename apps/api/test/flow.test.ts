@@ -276,7 +276,7 @@ describe('الدورة الكاملة: كاش فان', () => {
 
   it('الفوترة الإلكترونية: الطابور يرسل الفواتير والإشعارات الدائنة', async () => {
     const r = await t.acc.post('/einvoice/process');
-    expect(r.body).toEqual({ sent: 4, failed: 0 }); // فاتورتان + إشعاران دائنان
+    expect(r.body).toEqual({ sent: 4, failed: 0, provider: 'mock' }); // فاتورتان + إشعاران دائنان
     const inv = (await t.owner.get(`/invoices/${cashInvoice.id}`)).body;
     expect(inv.einvoice_status).toBe('accepted');
     expect(inv.einvoice_qr).toBeTruthy();

@@ -136,7 +136,7 @@ export class ReportsController {
     const rows = await q<any>(
       `WITH open AS (
          SELECT i.customer_id, i.due_date, i.total - coalesce((SELECT sum(amount) FROM payment_allocations pa WHERE pa.invoice_id = i.id), 0) AS outstanding
-           FROM invoices i WHERE i.payment_type = 'credit'
+           FROM invoices i WHERE i.payment_type = 'credit' AND i.cancelled_at IS NULL
        ), bal AS (
          SELECT jl.customer_id, sum(jl.debit - jl.credit) AS balance FROM journal_lines jl JOIN accounts a ON a.id = jl.account_id AND a.system_key = 'AR'
           WHERE jl.customer_id IS NOT NULL GROUP BY jl.customer_id

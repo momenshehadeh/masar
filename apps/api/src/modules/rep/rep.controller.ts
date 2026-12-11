@@ -133,7 +133,7 @@ export class RepController {
     );
     const since = `now() - interval '${OFFLINE_MAX_AGE_DAYS * 2} days'`;
     const [invoices, payments, returns, cash, today] = await Promise.all([
-      q(`SELECT i.id, i.number, i.client_uuid, i.issued_at, i.customer_id, i.customer_name, i.payment_type, i.total,
+      q(`SELECT i.id, i.number, i.client_uuid, i.issued_at, i.customer_id, i.customer_name, i.payment_type, i.total, i.cancelled_at,
                 coalesce((SELECT sum(amount) FROM payment_allocations pa WHERE pa.invoice_id = i.id), 0) AS paid
            FROM invoices i WHERE i.rep_id = $1 AND i.issued_at >= ${since} ORDER BY i.issued_at DESC LIMIT 500`, [repId]),
       q(`SELECT p.id, p.number, p.client_uuid, p.received_at, p.customer_id, p.method, p.amount

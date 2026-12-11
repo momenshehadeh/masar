@@ -26,7 +26,7 @@ export const PAY_METHOD: Record<string, string> = { cash: 'نقداً', cheque: 
 export const REFUND_METHOD: Record<string, string> = { credit: 'خصم من الذمة', cash: 'نقداً' };
 export const RETURN_KIND: Record<string, string> = { return: 'مرتجع', damage: 'تالف' };
 export const RETURN_STATUS: Record<string, string> = { pending: 'بانتظار الاعتماد', approved: 'معتمد', rejected: 'مرفوض' };
-export const EINV_STATUS: Record<string, string> = { pending: 'بانتظار الإرسال', accepted: 'مقبولة', failed: 'فشل الإرسال' };
+export const EINV_STATUS: Record<string, string> = { pending: 'بانتظار الإرسال', accepted: 'مقبولة', failed: 'فشل الإرسال', skipped: 'لم تُرسل (ملغاة)' };
 export const WAREHOUSE_TYPE: Record<string, string> = { main: 'رئيسي', branch: 'فرعي', van: 'سيارة', damaged: 'توالف' };
 export const STOCK_DOC_TYPE: Record<string, string> = {
   receipt: 'فاتورة شراء', purchase_return: 'مرتجع مشتريات', load: 'تحميل سيارة', unload: 'تفريغ سيارة', transfer: 'تحويل', adjustment: 'تسوية جرد', damage_writeoff: 'إتلاف',

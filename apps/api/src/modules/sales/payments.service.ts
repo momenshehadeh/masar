@@ -50,7 +50,7 @@ export class PaymentsService {
     const amount = D(input.amount);
     const open = await q<{ id: string; number: string; outstanding: string }>(
       `SELECT i.id, i.number, i.total - coalesce((SELECT sum(amount) FROM payment_allocations pa WHERE pa.invoice_id = i.id), 0) AS outstanding
-         FROM invoices i WHERE i.customer_id = $1 AND i.payment_type = 'credit'
+         FROM invoices i WHERE i.customer_id = $1 AND i.payment_type = 'credit' AND i.cancelled_at IS NULL
         ORDER BY i.due_date, i.issued_at`,
       [customer.id],
     );

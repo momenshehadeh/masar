@@ -186,8 +186,13 @@ export class InvoicesService {
   async get(id: string) {
     const inv = await q1<any>(
       `SELECT i.*, u.full_name AS rep_name, w.name AS warehouse_name, w.vehicle_plate, c.code AS customer_code, c.phone AS customer_phone, c.address AS customer_address,
-              coalesce((SELECT sum(amount) FROM payment_allocations pa WHERE pa.invoice_id = i.id), 0) AS paid
+              coalesce((SELECT sum(amount) FROM payment_allocations pa WHERE pa.invoice_id = i.id), 0) AS paid,
+              cb.full_name AS created_by_name, xb.full_name AS cancelled_by_name,
+              (SELECT number FROM invoices o WHERE o.id = i.replaces_invoice_id) AS replaces_number,
+              (SELECT number FROM invoices o WHERE o.id = i.replaced_by_invoice_id) AS replaced_by_number,
+              (SELECT credit_note_number FROM returns r WHERE r.id = i.cancel_return_id) AS cancel_credit_note
          FROM invoices i JOIN users u ON u.id = i.rep_id JOIN warehouses w ON w.id = i.warehouse_id JOIN customers c ON c.id = i.customer_id
+         LEFT JOIN users cb ON cb.id = i.created_by LEFT JOIN users xb ON xb.id = i.cancelled_by
         WHERE i.id = $1`,
       [id],
     );
@@ -210,7 +215,7 @@ export class InvoicesService {
     return q(
       `SELECT i.id, i.number, i.issued_at, i.customer_id, i.customer_name, i.payment_type, i.net_total, i.tax_total, i.total,
               CASE WHEN $9 = 'rep' THEN NULL ELSE i.cost_total END AS cost_total,
-              i.einvoice_status, i.outside_geofence, u.full_name AS rep_name,
+              i.einvoice_status, i.outside_geofence, i.source, i.cancelled_at, i.replaced_by_invoice_id, u.full_name AS rep_name,
               coalesce((SELECT sum(amount) FROM payment_allocations pa WHERE pa.invoice_id = i.id), 0) AS paid
          FROM invoices i JOIN users u ON u.id = i.rep_id
         WHERE ($1::date IS NULL OR i.issued_at >= $1::date) AND ($2::date IS NULL OR i.issued_at < $2::date + 1)

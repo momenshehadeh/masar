@@ -6,7 +6,7 @@ import { Badge, cx, Money } from './ui';
 
 export function EInvoiceBadge({ status }: { status: string | null }) {
   if (!status) return null;
-  const tone = status === 'accepted' ? 'ok' : status === 'failed' ? 'bad' : 'warn';
+  const tone = status === 'accepted' ? 'ok' : status === 'failed' ? 'bad' : status === 'skipped' ? 'neutral' : 'warn';
   return <Badge tone={tone} dot>{EINV_STATUS[status] ?? status}</Badge>;
 }
 

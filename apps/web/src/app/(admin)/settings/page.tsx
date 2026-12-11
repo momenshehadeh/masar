@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '@/components/toast';
 import { Badge, Button, Card, EmptyState, ErrorBox, Field, Loading, Modal, PageHeader, TableWrap, Tabs } from '@/components/ui';
-import { errMsg, patch, post } from '@/lib/api';
+import { errMsg, patch, post, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Settings, usePriceLists, useRegions, useSettings, useTaxCategories, useUsers, UserRow } from '@/lib/data';
 import { fmtDecimal, fmtInt } from '@/lib/format';
@@ -279,7 +279,7 @@ function EInvoice() {
       {error && <ErrorBox message={error} retry={reload} />}
       {loading && !data ? <Loading rows={3} /> : data && (
         <>
-          <Card title="نظام الفوترة الوطني" subtitle={<>المزوّد: <span className="num">{data.provider}</span>{data.provider === 'mock' && ' (تجريبي — لا يتصل بأي جهة)'}</>}
+          <Card title="نظام الفوترة الوطني" subtitle={<>المزوّد: <span className="num">{data.provider}</span>{data.provider === 'mock' && ' (تجريبي — لا يتصل بأي جهة)'}{data.provider === 'off' && ' (موقوف)'}{data.provider === 'jofotara' && ' (جوفوترة الحقيقي)'}</>}
             actions={<Button icon="refresh" loading={busy} onClick={run}>معالجة الطابور الآن</Button>} bodyClass="p-0">
             <table className="tbl">
               <thead><tr><th>المستند</th>{['pending', 'accepted', 'failed'].map((s) => <th key={s} className="n">{EINV_STATUS[s]}</th>)}</tr></thead>
@@ -295,10 +295,101 @@ function EInvoice() {
               </tbody>
             </table>
           </Card>
-          <p className="text-xs text-muted">يرسل النظام المستندات المعلّقة تلقائياً كل فترة، ويعيد محاولة الفاشلة حتى 10 مرات.</p>
+          {data.failures?.length > 0 && (
+            <Card title="مستندات فشل إرسالها" subtitle="السبب كما رجع من نظام الفوترة" bodyClass="p-0">
+              <TableWrap>
+                <table className="tbl">
+                  <thead><tr><th>المستند</th><th>المحاولات</th><th>السبب</th></tr></thead>
+                  <tbody>
+                    {data.failures.map((f: any) => (
+                      <tr key={f.id}>
+                        <td><span className="num font-medium">{f.number}</span> <span className="text-xs text-muted">{f.kind === 'invoice' ? 'فاتورة' : 'إشعار دائن'}</span></td>
+                        <td className="num">{f.attempts}</td>
+                        <td className="max-w-[32rem] whitespace-normal text-xs text-bad">{f.error}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableWrap>
+            </Card>
+          )}
+          <p className="text-xs text-muted">يرسل النظام المستندات المعلّقة تلقائياً كل فترة، ويعيد محاولة الفاشلة حتى 10 مرات. الفاتورة الملغاة قبل إرسالها ما بتنبعت.</p>
+          <JoFotaraSettings onSaved={reload} />
         </>
       )}
     </div>
+  );
+}
+
+const FAMILY: Record<string, string> = { general: 'مبيعات عامة (مسجّل بضريبة المبيعات)', income: 'دخل (غير مسجّل بضريبة المبيعات)', special: 'مبيعات خاصة' };
+const CITIES: Record<string, string> = {
+  'JO-AM': 'عمّان', 'JO-IR': 'إربد', 'JO-AZ': 'الزرقاء', 'JO-BA': 'البلقاء', 'JO-MA': 'المفرق', 'JO-JA': 'جرش', 'JO-AJ': 'عجلون',
+  'JO-MD': 'مادبا', 'JO-KA': 'الكرك', 'JO-AT': 'الطفيلة', 'JO-MN': 'معان', 'JO-AQ': 'العقبة',
+};
+
+function JoFotaraSettings({ onSaved }: { onSaved: () => void }) {
+  const toast = useToast();
+  const { user } = useAuth();
+  const { data, error, reload } = useApi<any>('/einvoice/settings');
+  const [f, setF] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (data) setF({ provider: data.provider, clientId: data.clientId ?? '', secretKey: '', incomeSource: data.incomeSource ?? '', invoiceFamily: data.invoiceFamily, cityCode: data.cityCode }); }, [data]);
+  const owner = can(user?.role, 'einvoiceSettings');
+  if (error) return <ErrorBox message={error} />;
+  if (!data || !f) return <Loading rows={3} />;
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    if (f.provider === 'jofotara' && data.provider !== 'jofotara' &&
+      !window.confirm('بعد التفعيل، كل فاتورة بتنبعت لدائرة الضريبة وبتصير سجل ضريبي حقيقي (ما في بيئة تجريبية). متأكد؟')) return;
+    setBusy(true);
+    try {
+      await put('/einvoice/settings', { ...f, secretKey: f.secretKey || undefined, clientId: f.clientId || null, incomeSource: f.incomeSource || null });
+      toast.success('تم حفظ إعدادات الربط'); reload(); onSaved();
+    } catch (e2) { setErr(errMsg(e2)); } finally { setBusy(false); }
+  }
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Card title="الربط مع جوفوترة (JoFotara)" subtitle="بيانات الربط من بوابة الفوترة الوطنية ← ربط الأجهزة. المالك بس بقدر يغيّرها.">
+      <form onSubmit={save} className="space-y-4 p-4">
+        {err && <ErrorBox message={err} />}
+        <div className="rounded-lg bg-surface-2 p-3 text-xs leading-6 text-muted">
+          <b className="text-fg">كيف تجيب بيانات الربط:</b> ادخل على بوابة نظام الفوترة الوطني (portal.jofotara.gov.jo) بحساب الشركة،
+          اعمل <b>مستخدم فرعي</b> وادخل فيه، بعدين من قائمة <b>«ربط الأجهزة»</b> اضغط إنشاء ربط جديد. بيطلعلك
+          <b> Client ID</b> و <b>Secret Key</b> و <b>تسلسل مصدر الدخل</b>. انسخهم هون.
+          اسم الشركة والرقم الضريبي لازم يطابقوا سجل الضريبة: <b>{data.sellerName}</b> / <span className="num">{data.sellerTaxNumber || 'غير مدخل'}</span>.
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Field label="طريقة الإرسال">
+            <select className="input" value={f.provider} onChange={set('provider')} disabled={!owner}>
+              <option value="mock">تجريبي (ما بيتصل بأي جهة)</option>
+              <option value="jofotara">جوفوترة الحقيقي</option>
+              <option value="off">موقوف (الفواتير بتستنى)</option>
+            </select>
+          </Field>
+          <Field label="Client ID"><input className="input" dir="ltr" value={f.clientId} onChange={set('clientId')} disabled={!owner} autoComplete="off" /></Field>
+          <Field label="Secret Key" hint={data.hasSecret ? 'محفوظ ومشفّر. اكتب جديد بس إذا بدك تغيّره' : undefined}>
+            <input className="input" dir="ltr" type="password" value={f.secretKey} onChange={set('secretKey')} disabled={!owner} autoComplete="new-password" placeholder={data.hasSecret ? '••••••••' : ''} />
+          </Field>
+          <Field label="تسلسل مصدر الدخل"><input className="input num" dir="ltr" value={f.incomeSource} onChange={set('incomeSource')} disabled={!owner} /></Field>
+          <Field label="نوع الفواتير">
+            <select className="input" value={f.invoiceFamily} onChange={set('invoiceFamily')} disabled={!owner}>
+              {Object.entries(FAMILY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+          <Field label="المحافظة">
+            <select className="input" value={f.cityCode} onChange={set('cityCode')} disabled={!owner}>
+              {Object.entries(CITIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+        </div>
+        <div className="flex items-center justify-between text-xs text-muted">
+          <span>عدّاد الفواتير (ICV) الجاي: <span className="num">{data.nextIcv}</span></span>
+          {owner && <Button type="submit" loading={busy} icon="check">حفظ</Button>}
+        </div>
+      </form>
+    </Card>
   );
 }
 

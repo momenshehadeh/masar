@@ -39,6 +39,8 @@ const P = {
   settlements: ['accountant', 'supervisor', 'sales_manager'],
   accounting: ['accountant'],
   einvoice: ['accountant'],
+  einvoiceSettings: [],
+  invoicesEdit: ['accountant'],
   purchasesView: ['accountant', 'storekeeper', 'sales_manager'],
   suppliersEdit: ['accountant', 'storekeeper'],
   purchasesCreate: ['storekeeper', 'accountant'],
