@@ -1,9 +1,11 @@
 import type { NextConfig } from 'next';
 
 // على منصات الاستضافة يكفي تمرير اسم مضيف الخادم (API_HOST)، ونبني منه رابط الواجهة البرمجية
+// وإذا كانت الواجهة تمرّر /api لخادم داخلي (API_INTERNAL_URL) فالرابط من المتصفح هو /api على نفس الموقع
 const apiUrl =
   process.env.NEXT_PUBLIC_API_URL ||
-  (process.env.API_HOST ? `https://${process.env.API_HOST.replace(/^https?:\/\//, '')}/api` : undefined);
+  (process.env.API_HOST ? `https://${process.env.API_HOST.replace(/^https?:\/\//, '')}/api` : undefined) ||
+  (process.env.API_INTERNAL_URL ? '/api' : undefined);
 
 // في صورة Docker الموحّدة: الواجهة تمرّر /api و /uploads للخادم الداخلي على نفس الحاوية
 const internalApi = process.env.API_INTERNAL_URL?.replace(/\/$/, '');

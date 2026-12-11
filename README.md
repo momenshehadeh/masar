@@ -85,7 +85,7 @@ cd apps/web && pnpm dev
 | `BLOB_READ_WRITE_TOKEN` | يُضاف تلقائياً عند ربط Blob. |
 | `NODEJS_HELPERS` | `0` (حتى يقرأ NestJS جسم الطلب بنفسه). |
 
-متغيرات `masar-web`: `API_INTERNAL_URL` = رابط مشروع `masar-api`، و`NEXT_PUBLIC_API_URL` = `/api`.
+متغيرات `masar-web`: `API_INTERNAL_URL` = رابط مشروع `masar-api` (مثل `https://masar-api-phi.vercel.app`)؛ الواجهة تستخدم `/api` تلقائياً.
 
 ### النشر على AWS (خادم كامل)
 
