@@ -1,3 +1,5 @@
+import type { Promo } from '@/lib/promotions';
+
 export interface Session {
   server: string;             // https://masar.example.com
   token: string;
@@ -31,12 +33,19 @@ export interface Bundle {
   };
   cashOnHand: string;
   today: { invoices: number; total: string };
+  promotions?: Promo[];
+  orders?: ServerOrder[];
 }
 
-export type DocType = 'invoice' | 'payment' | 'return' | 'visit';
+export interface ServerOrder {
+  id: string; number: string; client_uuid: string; customer_id: string; delivery_date: string; est_total: string; notes: string | null; created_at: string;
+  lines: Array<{ productId: string; unitId: string; qty: string }>;
+}
+
+export type DocType = 'invoice' | 'payment' | 'return' | 'visit' | 'order';
 export type DocStatus = 'pending' | 'synced' | 'rejected';
 
-export interface DocLine { productId: string; name: string; unitId: string; unitName: string; qty: string; baseQty: string; price: string; discountPct: string; total: string; reasonCode?: string }
+export interface DocLine { productId: string; name: string; unitId: string; unitName: string; qty: string; baseQty: string; price: string; discountPct: string; total: string; reasonCode?: string; isBonus?: boolean; promoPct?: string; promoName?: string }
 
 /** مستند أُنشئ على الجهاز. payload هو ما يُرسل للخادم كما هو (مع clientUuid = localId) */
 export interface LocalDoc {
@@ -56,6 +65,6 @@ export interface LocalDoc {
   photos?: Record<number, Blob>;   // صور التوالف بانتظار الرفع (رقم السطر ← الصورة)
   view: {
     total?: string; paymentType?: 'cash' | 'credit'; method?: string; amount?: string; kind?: 'return' | 'damage'; reason?: string;
-    lines?: DocLine[]; gross?: string; discount?: string; net?: string; tax?: string; signature?: string | null; distanceM?: number | null; refundMethod?: string;
+    lines?: DocLine[]; deliveryDate?: string; orderRef?: string; gross?: string; discount?: string; net?: string; tax?: string; signature?: string | null; distanceM?: number | null; refundMethod?: string;
   };
 }

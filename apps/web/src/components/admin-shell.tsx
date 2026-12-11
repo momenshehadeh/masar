@@ -19,10 +19,12 @@ const NAV: Group[] = [
     label: 'المبيعات',
     items: [
       { href: '/invoices', label: 'الفواتير', icon: 'invoice', perm: 'salesView' },
+      { href: '/orders', label: 'الطلبيات المسبقة', icon: 'list', perm: 'orders' },
       { href: '/returns', label: 'المرتجعات والتوالف', icon: 'return', perm: 'returnsView' },
       { href: '/payments', label: 'التحصيل', icon: 'cash', perm: 'salesView' },
       { href: '/settlements', label: 'تسويات المندوبين', icon: 'scale', perm: 'settlements' },
       { href: '/customers', label: 'العملاء', icon: 'users', perm: 'salesView' },
+      { href: '/promotions', label: 'العروض', icon: 'tag', perm: 'promotions' },
     ],
   },
   {

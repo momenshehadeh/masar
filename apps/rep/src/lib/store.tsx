@@ -5,7 +5,7 @@ import { ApiFail, NetError, normalizeServer, request } from './http';
 import { docsDb, kv } from './idb';
 import type { Bundle, LocalDoc, Session } from './types';
 
-const ENDPOINT: Record<LocalDoc['type'], string> = { invoice: '/invoices', payment: '/payments', return: '/returns', visit: '/rep/visits' };
+const ENDPOINT: Record<LocalDoc['type'], string> = { invoice: '/invoices', payment: '/payments', return: '/returns', visit: '/rep/visits', order: '/orders' };
 const SYNC_EVERY_MS = 45_000;
 
 /** داخل تطبيق الأندرويد الصفحة محلية، فعنوان الخادم يُكتب مرة عند أول دخول؛ على الويب هو نفس الموقع */
@@ -108,7 +108,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             delete d.photos![Number(i)];
             await saveDoc(d);
           }
-          const r = await request<any>(s.server, s.token, ENDPOINT[d.type], { method: 'POST', body: { ...d.payload, clientUuid: d.localId, occurredAt: d.createdAt } });
+          // فاتورة من طلبية سُجلت على الجهاز: رقم الطلبية على الخادم يُعرف بعد إرسالها (تُرسل قبلها لأنها أقدم)
+          const body = { ...d.payload };
+          if (body.orderLocalId) {
+            const od = await docsDb.get<LocalDoc>(body.orderLocalId);
+            if (od?.server?.id) body.orderId = od.server.id;
+            delete body.orderLocalId;
+          }
+          const r = await request<any>(s.server, s.token, ENDPOINT[d.type], { method: 'POST', body: { ...body, clientUuid: d.localId, occurredAt: d.createdAt } });
           await saveDoc({
             ...d, status: 'synced', error: undefined, syncedAt: new Date().toISOString(),
             server: { id: r.id, number: r.number ?? '', status: r.status, total: r.total ?? r.amount },

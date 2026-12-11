@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { SignaturePad } from '@/components/signature-pad';
 import { Badge, Button, cx, EmptyState, ErrorBox, Money, Num, SearchInput } from '@/components/ui';
-import { fmtDecimal, fmtQty } from '@/lib/format';
+import { fmtDate, fmtDecimal, fmtQty, todayISO } from '@/lib/format';
 import { estimateLine, milliToStr, sumEst, toMilli } from '@/lib/money';
+import { applyPromotions, promoLabel, type Promo } from '@/lib/promotions';
 import { locate } from '../lib/locate';
 import { baseQty, priceFor } from '../lib/pricing';
 import { navigate } from '../lib/router';
@@ -29,9 +30,17 @@ function Stepper({ value, onChange, max }: { value: string; onChange: (v: string
   );
 }
 
-export function InvoicePage({ id }: { id: string }) {
+const trimQty = (q: string) => q.replace(/\.?0+$/, '');
+const tomorrowISO = () => { const d = new Date(Date.now() + 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/** mode=invoice: فاتورة من السيارة (مع العروض). mode=order: طلبية مسبقة للتسليم لاحقاً (بدون مخزون ولا دفع). */
+export function InvoicePage({ id, mode = 'invoice', fromOrder }: { id: string; mode?: 'invoice' | 'order'; fromOrder?: string | null }) {
   const { view, bundle, addDoc } = useStore();
-  const [cart, setCart] = useState<Record<string, CartLine>>({});
+  const isOrder = mode === 'order';
+  const order = fromOrder ? view?.openOrders.find((o) => o.key === fromOrder && o.customerId === id) ?? null : null;
+  const [cart, setCart] = useState<Record<string, CartLine>>(() =>
+    order ? Object.fromEntries(order.lines.map((l) => [l.productId, { unitId: l.unitId, qty: trimQty(l.qty), discountPct: '' }])) : {});
+  const [deliveryDate, setDeliveryDate] = useState(tomorrowISO());
   const [step, setStep] = useState<'items' | 'review'>('items');
   const [search, setSearch] = useState('');
   const [paymentType, setPT] = useState<'cash' | 'credit'>('cash');
@@ -53,17 +62,43 @@ export function InvoicePage({ id }: { id: string }) {
       .sort((a, b) => Number(toMilli(b.van_qty) > 0n) - Number(toMilli(a.van_qty) > 0n));
   }, [view, bundle, cu]);
   const byId = useMemo(() => Object.fromEntries(catalog.map((p) => [p.id, p])), [catalog]);
+  const day = todayISO();
+  const promos = useMemo(() => (bundle?.promotions ?? []).filter((p) => p.starts_on <= day && p.ends_on >= day), [bundle, day]);
+  const promoFor = (p: { id: string; category: string | null }) =>
+    promos.filter((x) => (x.product_id ? x.product_id === p.id : x.category ? x.category === p.category : true));
+  const promoText = (x: Promo, unit: string) => promoLabel(x, unit, x.bonus_product_id ? `${byId[x.bonus_product_id]?.base_unit ?? ''} ${byId[x.bonus_product_id]?.name ?? ''}` : '');
 
-  const lines = Object.entries(cart).filter(([pid, l]) => toMilli(l.qty) > 0n && byId[pid]).map(([pid, l]) => {
+  const raw = Object.entries(cart).filter(([pid, l]) => toMilli(l.qty) > 0n && byId[pid]).map(([pid, l]) => {
     const p = byId[pid];
     const u = p.units.find((x) => x.unitId === l.unitId) ?? p.units[0];
-    const est = estimateLine(l.qty, u.price ?? '0', l.discountPct || '0', p.tax_rate, incl);
-    const bq = baseQty(l.qty, u.factor);
-    return { pid, p, u, l, est, bq, over: toMilli(bq) > toMilli(p.van_qty) };
+    return { pid, p, u, l, bq: baseQty(l.qty, u.factor) };
   });
+  // العروض (بنفس قاعدة الخادم): الخصم الأعلى + خصم المندوب، والبونص من السيارة بحدود الموجود
+  const applied = isOrder ? null : applyPromotions(promos, raw.map((x) => ({ productId: x.pid, category: x.p.category, baseQty: x.bq })), day);
+  const lines = raw.map((x, i) => {
+    const pr = applied?.lines[i];
+    const eff = String(Math.min(100, Number(x.l.discountPct || 0) + Number(pr?.promoPct ?? 0)));
+    const est = estimateLine(x.l.qty, x.u.price ?? '0', isOrder ? '0' : eff, x.p.tax_rate, incl);
+    return { ...x, est, eff, promo: pr?.promo ?? null, promoPct: pr?.promoPct ?? '0', over: !isOrder && toMilli(x.bq) > toMilli(x.p.van_qty) };
+  });
+  const bonusLines: Array<{ p: (typeof catalog)[number]; u: (typeof catalog)[number]['units'][number]; qty: string; promo: Promo; est: ReturnType<typeof estimateLine> }> = [];
+  if (applied) {
+    const used = new Map<string, bigint>();
+    for (const x of lines) used.set(x.pid, (used.get(x.pid) ?? 0n) + toMilli(x.bq));
+    for (const b of applied.bonuses) {
+      const p = byId[b.productId];
+      if (!p) continue;
+      const u = p.units.find((x) => x.isBase) ?? p.units[0];
+      const free = toMilli(p.van_qty) - (used.get(p.id) ?? 0n);
+      const q = toMilli(b.baseQty) < free ? toMilli(b.baseQty) : free;
+      if (q <= 0n) continue;
+      used.set(p.id, (used.get(p.id) ?? 0n) + q);
+      bonusLines.push({ p, u, qty: milliToStr(q), promo: b.promo, est: estimateLine(milliToStr(q), u.price ?? '0', '100', p.tax_rate, incl) });
+    }
+  }
   const totals = sumEst(lines.map((x) => x.est));
   const anyOver = lines.some((x) => x.over);
-  const noPrice = lines.some((x) => !x.u.price);
+  const noPrice = !isOrder && lines.some((x) => !x.u.price);
   const discBad = lines.some((x) => Number(x.l.discountPct || 0) > maxDisc);
 
   const filtered = useMemo(() => {
@@ -84,18 +119,38 @@ export function InvoicePage({ id }: { id: string }) {
 
   async function submit() {
     setError(null);
+    if (isOrder) {
+      setBusy('save');
+      const d = await addDoc({
+        type: 'order', customerId: cu!.id, customerName: cu!.name,
+        payload: { customerId: cu!.id, deliveryDate, notes: notes.trim() || null, lines: lines.map((x) => ({ productId: x.pid, unitId: x.u.unitId, qty: x.l.qty })) },
+        view: {
+          deliveryDate, total: milliToStr(totals.total),
+          lines: lines.map((x) => ({ productId: x.pid, name: x.p.name, unitId: x.u.unitId, unitName: x.u.name, qty: x.l.qty, baseQty: x.bq, price: x.u.price ?? '0', discountPct: '0', total: milliToStr(x.est.total) })),
+        },
+      });
+      navigate(`/doc/${d.localId}?new=1`, { replace: true });
+      return;
+    }
     setBusy('loc');
     const loc = await locate(bundle!, cu!);
     if (loc.error) { setError(loc.error); setBusy(null); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     setBusy('save');
-    const docLines: DocLine[] = lines.map((x) => ({
-      productId: x.pid, name: x.p.name, unitId: x.u.unitId, unitName: x.u.name, qty: x.l.qty, baseQty: x.bq, price: x.u.price!,
-      discountPct: x.l.discountPct || '0', total: milliToStr(x.est.total),
-    }));
+    const docLines: DocLine[] = [
+      ...lines.map((x) => ({
+        productId: x.pid, name: x.p.name, unitId: x.u.unitId, unitName: x.u.name, qty: x.l.qty, baseQty: x.bq, price: x.u.price!,
+        discountPct: x.eff, total: milliToStr(x.est.total), ...(x.promo ? { promoPct: x.promoPct, promoName: x.promo.name } : {}),
+      })),
+      ...bonusLines.map((b) => ({
+        productId: b.p.id, name: b.p.name, unitId: b.u.unitId, unitName: b.u.name, qty: b.qty, baseQty: b.qty, price: b.u.price ?? '0',
+        discountPct: '100', total: '0.000', isBonus: true, promoName: b.promo.name,
+      })),
+    ];
+    const orderLink = order ? (order.serverId ? { orderId: order.serverId } : { orderLocalId: order.localId }) : {};
     const d = await addDoc({
       type: 'invoice', customerId: cu!.id, customerName: cu!.name,
       payload: {
-        customerId: cu!.id, paymentType, lat: loc.pos?.lat ?? null, lng: loc.pos?.lng ?? null, signatureData: signature, notes: notes.trim() || null,
+        ...orderLink, customerId: cu!.id, paymentType, lat: loc.pos?.lat ?? null, lng: loc.pos?.lng ?? null, signatureData: signature, notes: notes.trim() || null,
         lines: lines.map((x) => ({ productId: x.pid, unitId: x.u.unitId, qty: x.l.qty, ...(x.l.discountPct ? { discountPct: Number(x.l.discountPct) } : {}) })),
       },
       view: {
@@ -114,7 +169,9 @@ export function InvoicePage({ id }: { id: string }) {
           : <button onClick={() => setStep('items')} className="inline-flex items-center gap-1 text-sm text-muted"><Icon name="chevronRight" size={16} /> تعديل الأصناف</button>}
         <Badge tone="brand">{step === 'items' ? 'الخطوة 1 من 2' : 'الخطوة 2 من 2'}</Badge>
       </div>
-      <h1 className="text-xl font-bold">{step === 'items' ? 'فاتورة جديدة' : 'مراجعة وإصدار'}<span className="block text-sm font-normal text-muted">{cu.name}</span></h1>
+      <h1 className="text-xl font-bold">{step === 'items' ? (isOrder ? 'طلبية جديدة' : 'فاتورة جديدة') : (isOrder ? 'مراجعة الطلبية' : 'مراجعة وإصدار')}<span className="block text-sm font-normal text-muted">{cu.name}</span></h1>
+      {order && <div className="rounded-lg bg-info-soft p-3 text-sm text-info">من الطلبية <span className="num font-semibold">{order.number}</span>. عدّل الكميات حسب الموجود بالسيارة.</div>}
+      {isOrder && <div className="rounded-lg bg-surface-2 p-3 text-xs text-muted">الطلبية ما بتنقص من السيارة. المستودع بيجهّز التحميل، وبتتحول لفاتورة لما تسلّم البضاعة.</div>}
       {error && <ErrorBox message={error} />}
 
       {step === 'items' && (
@@ -128,13 +185,15 @@ export function InvoicePage({ id }: { id: string }) {
                 const vanBase = toMilli(p.van_qty);
                 const maxUnits = (vanBase * 1000n) / toMilli(unit.factor);
                 const inCart = line && toMilli(line.qty) > 0n;
-                const out = vanBase <= 0n;
+                const out = !isOrder && vanBase <= 0n;
+                const pp = promoFor(p);
                 return (
                   <li key={p.id} className={cx('card p-3.5', inCart && 'border-brand-fg ring-1 ring-brand-fg/30', out && 'opacity-55')}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-semibold leading-snug">{p.name}</div>
-                        <div className="text-xs text-muted"><Num>{p.sku}</Num> · {out ? <span className="text-bad">غير متوفر في السيارة</span> : <>في السيارة <Num>{fmtQty(p.van_qty)}</Num> {p.base_unit}</>}</div>
+                        <div className="text-xs text-muted"><Num>{p.sku}</Num> · {vanBase <= 0n ? <span className={isOrder ? '' : 'text-bad'}>غير متوفر في السيارة</span> : <>في السيارة <Num>{fmtQty(p.van_qty)}</Num> {p.base_unit}</>}</div>
+                        {pp.map((x) => <div key={x.id} className="mt-1"><Badge tone="accent">{promoText(x, p.base_unit)}</Badge></div>)}
                       </div>
                       <div className="text-left">
                         {unit.price ? <Money v={unit.price} strong /> : <span className="text-xs text-bad">بدون سعر</span>}
@@ -151,7 +210,7 @@ export function InvoicePage({ id }: { id: string }) {
                             </button>
                           ))}
                         </div>
-                        <Stepper value={line?.qty ?? ''} onChange={(v) => setLine(p.id, { qty: v, unitId: unit.unitId })} max={maxUnits} />
+                        <Stepper value={line?.qty ?? ''} onChange={(v) => setLine(p.id, { qty: v, unitId: unit.unitId })} max={isOrder ? undefined : maxUnits} />
                       </div>
                     )}
                   </li>
@@ -163,7 +222,7 @@ export function InvoicePage({ id }: { id: string }) {
           <div className="fixed inset-x-0 z-20 px-4" style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
             <div className="mx-auto flex max-w-xl items-center gap-3 rounded-xl bg-brand p-3 text-white shadow-xl">
               <div className="min-w-0 flex-1">
-                <div className="text-xs opacity-80"><Num>{lines.length}</Num> صنف</div>
+                <div className="text-xs opacity-80"><Num>{lines.length}</Num> صنف{bonusLines.length > 0 && <> + <Num>{bonusLines.length}</Num> بونص</>}{isOrder && ' · تقديري'}</div>
                 <div className="text-lg font-bold"><span className="num">{fmtDecimal(milliToStr(totals.total), 3)}</span> <span className="text-xs font-normal">د.أ</span></div>
               </div>
               <Button variant="accent" size="lg" disabled={!lines.length} onClick={() => { setStep('review'); window.scrollTo({ top: 0 }); }}>مراجعة <Icon name="chevronLeft" /></Button>
@@ -181,11 +240,12 @@ export function InvoicePage({ id }: { id: string }) {
                   <div className="min-w-0">
                     <div className="font-medium">{x.p.name}</div>
                     <div className="text-xs text-muted"><Num>{fmtQty(x.l.qty)}</Num> {x.u.name} × <Money v={x.u.price} /></div>
+                    {x.promo && <div className="mt-1"><Badge tone="accent">{x.promo.name} · خصم <Num>{fmtDecimal(x.promoPct, 2, { trim: true })}%</Num></Badge></div>}
                     {x.over && <div className="mt-1 text-xs font-medium text-bad">الكمية أكبر من المتوفر في السيارة</div>}
                   </div>
                   <div className="text-left"><Money v={milliToStr(x.est.total)} strong />{x.est.discount > 0n && <div className="text-[0.7rem] text-ok">خصم <Money v={milliToStr(x.est.discount)} /></div>}</div>
                 </div>
-                {maxDisc > 0 && (
+                {!isOrder && maxDisc > 0 && (
                   <label className="mt-2 flex items-center gap-2 text-xs text-muted">
                     خصم %
                     <input className="input h-9 min-h-0 w-20 py-1" dir="ltr" inputMode="decimal" value={x.l.discountPct}
@@ -196,8 +256,27 @@ export function InvoicePage({ id }: { id: string }) {
                 )}
               </div>
             ))}
+            {bonusLines.map((b, i) => (
+              <div key={`b${i}`} className="flex items-start justify-between gap-2 bg-accent-soft/40 p-3.5">
+                <div className="min-w-0">
+                  <div className="font-medium">{b.p.name} <Badge tone="accent">بونص</Badge></div>
+                  <div className="text-xs text-muted"><Num>{fmtQty(b.qty)}</Num> {b.u.name} مجاناً · {b.promo.name}</div>
+                </div>
+                <span className="text-sm font-semibold text-ok">مجاني</span>
+              </div>
+            ))}
           </section>
 
+          {isOrder ? (
+            <section className="card space-y-3 p-4">
+              <label className="block text-sm"><span className="mb-1 block font-medium">موعد التسليم</span>
+                <input type="date" className="input" min={todayISO()} value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} /></label>
+              <label className="block text-sm"><span className="mb-1 block font-medium">ملاحظات</span>
+                <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} /></label>
+              <div className="flex justify-between border-t border-line pt-3 text-base font-bold"><span>القيمة التقديرية</span><Money v={milliToStr(totals.total)} cur /></div>
+              <p className="text-xs text-muted">السعر النهائي والخصومات والعروض بتنحسب عند الفاتورة.</p>
+            </section>
+          ) : (<>
           <section className="card p-4">
             <div className="mb-2 text-sm font-semibold">طريقة الدفع</div>
             <div className="grid grid-cols-2 gap-2">
@@ -236,8 +315,10 @@ export function InvoicePage({ id }: { id: string }) {
             </label>
           </section>
 
-          <Button size="xl" className="w-full" icon="check" loading={!!busy} disabled={!lines.length || anyOver || noPrice || discBad || creditBad} onClick={submit}>
-            {busy === 'loc' ? 'جارٍ تحديد الموقع…' : busy === 'save' ? 'جارٍ الحفظ…' : 'إصدار الفاتورة'}
+          </>)}
+
+          <Button size="xl" className="w-full" icon="check" loading={!!busy} disabled={!lines.length || anyOver || noPrice || (!isOrder && (discBad || creditBad)) || (isOrder && !deliveryDate)} onClick={submit}>
+            {busy === 'loc' ? 'جارٍ تحديد الموقع…' : busy === 'save' ? 'جارٍ الحفظ…' : isOrder ? `حفظ الطلبية (تسليم ${fmtDate(deliveryDate)})` : 'إصدار الفاتورة'}
           </Button>
           <p className="text-center text-xs text-muted">تُحفظ على الجهاز فوراً، وتُرسل للنظام تلقائياً عند توفر الإنترنت.</p>
         </>

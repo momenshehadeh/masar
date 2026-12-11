@@ -8,11 +8,12 @@ import { calcLine, D, Decimal, r3, s3, s6, sum } from '../../common/money';
 import { nextNumber, SEQ } from '../../common/sequences';
 import { zOccurredAt } from '../../common/offline';
 import { zPos, zUuid } from '../../common/zod';
-import { PostingService } from '../accounting/posting.service';
+import { localDate, PostingService } from '../accounting/posting.service';
 import { priceFor } from '../catalog/pricing';
 import { StockService } from '../stock/stock.service';
 import { resolveUnit, toBase } from '../stock/units';
 import { checkGeofence, lockCustomer, repContext, tenant } from './common';
+import { activePromotions, applyPromotions } from './promotions';
 
 export const invoiceSchema = z.object({
   clientUuid: zUuid,
@@ -23,6 +24,7 @@ export const invoiceSchema = z.object({
   signatureData: z.string().max(200_000).nullable().optional(),
   stampPhotoUrl: z.string().nullable().optional(),
   notes: z.string().max(500).nullable().optional(),
+  orderId: zUuid.nullable().optional(),
   occurredAt: zOccurredAt,
   lines: z.array(z.object({
     productId: zUuid,
@@ -52,18 +54,56 @@ export class InvoicesService {
     const geo = checkGeofence(t, customer, input.lat, input.lng);
     const rep = await q1<{ max_discount_pct: string }>(`SELECT max_discount_pct FROM users WHERE id = $1`, [repId]);
 
-    // ---- تسعير وحساب الأسطر ----
-    const lines: any[] = [];
-    for (const [i, l] of input.lines.entries()) {
+    const issuedAt = opts.issuedAt ?? new Date();
+
+    // ---- الطلبية المسبقة (إن وُجدت) ----
+    let order: { id: string; number: string } | null = null;
+    if (input.orderId) {
+      const o = await q1<any>(`SELECT id, number, customer_id, rep_id, status FROM sales_orders WHERE id = $1 FOR UPDATE`, [input.orderId]);
+      if (!o) throw notFound('الطلبية');
+      if (o.customer_id !== customer.id || o.rep_id !== repId) throw new AppError('ORDER_MISMATCH', 'الطلبية لا تخص هذا العميل');
+      if (o.status !== 'open') throw new AppError('ORDER_CLOSED', `الطلبية ${o.number} ${o.status === 'fulfilled' ? 'منفذة' : 'ملغاة'}`, 409);
+      order = o;
+    }
+
+    // ---- تسعير وحساب الأسطر (خصم المندوب + خصم العرض) ----
+    const units = [];
+    for (const l of input.lines) {
       const u = await resolveUnit(l.productId, l.unitId);
       if (!u.isActive) throw new AppError('PRODUCT_INACTIVE', `الصنف ${u.productName} موقوف`);
       const discountPct = l.discountPct ?? 0;
       if (D(discountPct).gt(rep!.max_discount_pct)) {
         throw new AppError('DISCOUNT_NOT_ALLOWED', `الخصم ${discountPct}% على ${u.productName} أعلى من صلاحيتك (${rep!.max_discount_pct}%)`, 403);
       }
-      const unitPrice = await priceFor(customer.price_list_id, u.productId, u.unitId, u.factor, u.productName);
-      const c = calcLine({ qty: l.qty, unitPrice, discountPct, taxRate: u.taxRate, pricesIncludeTax: t.prices_include_tax });
-      lines.push({ lineNo: i + 1, u, qty: l.qty, baseQty: toBase(l.qty, u.factor), unitPrice, discountPct, ...c });
+      const cat = await q1<{ category: string | null }>(`SELECT category FROM products WHERE id = $1`, [u.productId]);
+      units.push({ u, l, baseQty: toBase(l.qty, u.factor), category: cat!.category });
+    }
+    const promos = applyPromotions(await activePromotions(localDate(issuedAt)), units.map((x) => ({ productId: x.u.productId, category: x.category, baseQty: x.baseQty })));
+    const lines: any[] = [];
+    for (const [i, x] of units.entries()) {
+      const pr = promos.lines[i];
+      const discountPct = Decimal.min(100, D(x.l.discountPct ?? 0).add(pr.promoPct)).toNumber();
+      const unitPrice = await priceFor(customer.price_list_id, x.u.productId, x.u.unitId, x.u.factor, x.u.productName);
+      const c = calcLine({ qty: x.l.qty, unitPrice, discountPct, taxRate: x.u.taxRate, pricesIncludeTax: t.prices_include_tax });
+      lines.push({ lineNo: i + 1, u: x.u, qty: x.l.qty, baseQty: x.baseQty, unitPrice, discountPct, promoPct: pr.promoPct.toNumber(), promotionId: pr.promotionId, isBonus: false, ...c });
+    }
+    // ---- البونص: بضاعة مجانية من السيارة، بحدود المتوفر ----
+    if (promos.bonuses.length) {
+      const used = new Map<string, Decimal>();
+      for (const l of lines) used.set(l.u.productId, (used.get(l.u.productId) ?? new Decimal(0)).add(l.baseQty));
+      for (const b of promos.bonuses) {
+        const u = await resolveUnit(b.productId);
+        if (!u.isActive) continue;
+        const have = await q1<{ q: string }>(`SELECT coalesce(sum(qty), 0) AS q FROM stock_balances WHERE warehouse_id = $1 AND product_id = $2`, [vanId, b.productId]);
+        const free = D(have!.q).sub(used.get(b.productId) ?? 0);
+        const qty = Decimal.min(b.baseQty, free);
+        if (qty.lte(0)) continue;
+        used.set(b.productId, (used.get(b.productId) ?? new Decimal(0)).add(qty));
+        let unitPrice = new Decimal(0);
+        try { unitPrice = await priceFor(customer.price_list_id, u.productId, u.unitId, u.factor, u.productName); } catch { /* بونص بدون سعر */ }
+        const c = calcLine({ qty, unitPrice, discountPct: 100, taxRate: u.taxRate, pricesIncludeTax: t.prices_include_tax });
+        lines.push({ lineNo: lines.length + 1, u, qty: s3(qty), baseQty: qty, unitPrice, discountPct: 100, promoPct: 100, promotionId: b.promotionId, isBonus: true, ...c });
+      }
     }
     const totals = {
       gross: sum(lines, (l) => l.gross), discount: sum(lines, (l) => l.discount), net: sum(lines, (l) => l.net),
@@ -82,7 +122,6 @@ export class InvoicesService {
       }
     }
 
-    const issuedAt = opts.issuedAt ?? new Date();
     const dueDate = new Date(issuedAt.getTime() + (input.paymentType === 'credit' ? customer.payment_terms_days : 0) * 86400000);
     const invoiceId = randomUUID();
 
@@ -111,10 +150,11 @@ export class InvoicesService {
       const c = costByLine.get(l.lineNo)!;
       await q(
         `INSERT INTO invoice_lines(tenant_id, invoice_id, line_no, product_id, product_name, unit_id, unit_name, qty, base_qty, unit_price, gross,
-                                   discount_pct, discount_amount, net, tax_category_code, tax_rate, tax_amount, total, unit_cost, cost_amount)
-         VALUES (app_tenant_id(), $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+                                   discount_pct, discount_amount, net, tax_category_code, tax_rate, tax_amount, total, unit_cost, cost_amount,
+                                   promotion_id, promo_discount_pct, is_bonus)
+         VALUES (app_tenant_id(), $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
         [inv.id, l.lineNo, l.u.productId, l.u.productName, l.u.unitId, l.u.unitName, l.qty, s3(l.baseQty), s3(l.unitPrice), s3(l.gross),
-          l.discountPct, s3(l.discount), s3(l.net), l.u.taxCategoryCode, l.u.taxRate, s3(l.tax), s3(l.total), s6(c.unitCost), s3(c.cost)],
+          l.discountPct, s3(l.discount), s3(l.net), l.u.taxCategoryCode, l.u.taxRate, s3(l.tax), s3(l.total), s6(c.unitCost), s3(c.cost), l.promotionId, l.promoPct, l.isBonus],
       );
     }
 
@@ -136,6 +176,9 @@ export class InvoicesService {
       `INSERT INTO visits(tenant_id, rep_id, customer_id, outcome, lat, lng, distance_m, ref_id, visited_at) VALUES (app_tenant_id(), $1, $2, 'sale', $3, $4, $5, $6, $7)`,
       [repId, customer.id, input.lat ?? null, input.lng ?? null, geo.distance, inv.id, issuedAt],
     );
+    if (order) {
+      await q(`UPDATE sales_orders SET status = 'fulfilled', invoice_id = $2, closed_at = now(), closed_by = $3 WHERE id = $1`, [order.id, inv.id, repId]);
+    }
     await audit('create', 'invoice', inv.id, { number, total: s3(totals.total), outsideGeofence: geo.outside });
     return this.get(inv.id);
   }

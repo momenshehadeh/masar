@@ -25,6 +25,8 @@ import { InvoicesService } from './modules/sales/invoices.service';
 import { PaymentsService } from './modules/sales/payments.service';
 import { ReturnsService } from './modules/sales/returns.service';
 import { SalesController } from './modules/sales/sales.controller';
+import { PromotionsController } from './modules/sales/promotions';
+import { OrdersController } from './modules/sales/orders';
 import { StockDocsService } from './modules/stock/stock-docs.service';
 import { StockController } from './modules/stock/stock.controller';
 import { StockService } from './modules/stock/stock.service';
@@ -36,7 +38,7 @@ import { HealthController } from './health.controller';
   controllers: [
     HealthController, AuthController, UsersController, CatalogController, CustomersController, StockController, SalesController,
     RepController, AccountingController, ReportsController, EInvoiceController, EInvoiceCronController, UploadsController, AssistantController,
-    PurchasesController, FinanceController, ClosingController, VehiclesController, PayrollController,
+    PurchasesController, FinanceController, ClosingController, VehiclesController, PayrollController, PromotionsController, OrdersController,
   ],
   providers: [
     PostingService, StockService, StockDocsService, InvoicesService, ReturnsService, PaymentsService, EInvoiceService, AssistantService, PurchasesService, FinanceService, PayrollService,

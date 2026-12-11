@@ -151,6 +151,18 @@ export class RepController {
       recent: { invoices, payments, returns },
       cashOnHand: cash.toFixed(3),
       today,
+      // العروض السارية وخلال أسبوع (التطبيق يطبّق ما يسري بتاريخ الفاتورة)
+      promotions: await q(
+        `SELECT id, name, kind, product_id, category, min_qty::text, discount_pct::text, bonus_product_id, bonus_qty::text, starts_on::text, ends_on::text
+           FROM promotions WHERE is_active AND ends_on >= current_date - 1 AND starts_on <= current_date + 7 ORDER BY created_at`,
+      ),
+      orders: await q(
+        `SELECT o.id, o.number, o.client_uuid, o.customer_id, o.delivery_date, o.est_total, o.notes, o.created_at,
+                (SELECT json_agg(json_build_object('productId', l.product_id, 'unitId', l.unit_id, 'qty', l.qty::text) ORDER BY l.line_no)
+                   FROM sales_order_lines l WHERE l.order_id = o.id) AS lines
+           FROM sales_orders o WHERE o.rep_id = $1 AND o.status = 'open' ORDER BY o.delivery_date, o.created_at`,
+        [repId],
+      ),
     };
   }
 

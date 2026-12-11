@@ -2,7 +2,14 @@ import { milliToStr, toMilli } from '@/lib/money';
 import { todayISO } from '@/lib/format';
 import type { Bundle, Customer, LocalDoc, Product } from './types';
 
+/** طلبية مفتوحة: من الخادم أو مسجّلة على الجهاز ولم تُنفّذ بفاتورة بعد */
+export interface OpenOrder {
+  key: string; serverId: string | null; localId: string | null; number: string; customerId: string; deliveryDate: string;
+  lines: Array<{ productId: string; unitId: string; qty: string }>;
+}
+
 export interface View {
+  openOrders: OpenOrder[];
   customers: Customer[];
   byCustomer: Map<string, Customer>;
   products: Product[];
@@ -61,5 +68,26 @@ export function derive(b: Bundle, docs: LocalDoc[]): View {
       if (isToday) c?.visits_today?.push('no_sale');
     }
   }
-  return { customers, byCustomer, products, byProduct, cashOnHand: milliToStr(cash), today: { invoices: todayCount, total: milliToStr(todayTotal) } };
+  // الطلبيات المفتوحة ناقص اللي تنفذت بفاتورة على الجهاز
+  const usedServer = new Set<string>(); const usedLocal = new Set<string>();
+  for (const d of docs) {
+    if (d.type !== 'invoice' || d.status === 'rejected') continue;
+    if (d.payload.orderId) usedServer.add(d.payload.orderId);
+    if (d.payload.orderLocalId) usedLocal.add(d.payload.orderLocalId);
+  }
+  const serverUuids = new Set((b.orders ?? []).map((o) => o.client_uuid));
+  const openOrders: OpenOrder[] = [];
+  for (const d of docs) {
+    if (d.type !== 'order' || d.status === 'rejected' || usedLocal.has(d.localId) || (d.server?.id && usedServer.has(d.server.id))) continue;
+    if (d.status === 'synced' && !counts(d, b) && !serverUuids.has(d.localId)) continue; // تنفذت أو ألغيت على الخادم
+    if (serverUuids.has(d.localId)) continue; // موجودة بقائمة الخادم
+    openOrders.push({ key: d.localId, serverId: d.server?.id ?? null, localId: d.localId, number: d.server?.number || d.ref, customerId: d.customerId,
+      deliveryDate: d.view.deliveryDate ?? '', lines: d.payload.lines });
+  }
+  for (const o of b.orders ?? []) {
+    if (usedServer.has(o.id) || usedLocal.has(o.client_uuid)) continue;
+    openOrders.push({ key: o.id, serverId: o.id, localId: null, number: o.number, customerId: o.customer_id, deliveryDate: o.delivery_date, lines: o.lines });
+  }
+  openOrders.sort((x, y) => x.deliveryDate.localeCompare(y.deliveryDate));
+  return { openOrders, customers, byCustomer, products, byProduct, cashOnHand: milliToStr(cash), today: { invoices: todayCount, total: milliToStr(todayTotal) } };
 }

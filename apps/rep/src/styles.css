@@ -3,3 +3,11 @@
 
 html, body { overscroll-behavior-y: none; }
 body { -webkit-tap-highlight-color: transparent; }
+
+/* طباعة الإيصال على طابعة حرارية 80مم (أو PDF) من المتصفح */
+@media print {
+  @page { size: 80mm auto; margin: 3mm; }
+  body { font-size: 11px; }
+  .print-area { padding: 0 !important; }
+  .receipt { border: 0 !important; padding: 0 !important; }
+}

@@ -31,7 +31,8 @@ function Routes({ path, query }: { path: string; query: URLSearchParams }) {
   if (path === '/activity') return <ActivityPage />;
   if (path === '/settings') return <SettingsPage />;
   if ((m = match('/c/:id', path))) return <CustomerPage id={m.id} />;
-  if ((m = match('/c/:id/invoice', path))) return <InvoicePage id={m.id} />;
+  if ((m = match('/c/:id/invoice', path))) return <InvoicePage key={`i${query.get('order') ?? ''}`} id={m.id} fromOrder={query.get('order')} />;
+  if ((m = match('/c/:id/order', path))) return <InvoicePage key="order" id={m.id} mode="order" />;
   if ((m = match('/c/:id/payment', path))) return <PaymentPage id={m.id} />;
   if ((m = match('/c/:id/return', path))) return <ReturnPage id={m.id} kind={query.get('kind') === 'damage' ? 'damage' : 'return'} />;
   if ((m = match('/doc/:id', path))) return <DocPage id={m.id} />;
@@ -63,7 +64,7 @@ export function App() {
   if (!session || !bundle) return <LoginPage />;
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-bg">
-      <header className="sticky top-0 z-30 bg-brand text-white shadow-sm" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <header className="no-print sticky top-0 z-30 bg-brand text-white shadow-sm" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="flex h-14 items-center gap-2.5 px-4">
           <span className="rounded-[9px] ring-1 ring-white/40"><Logo size={28} className="block" /></span>
           <div className="min-w-0 flex-1 leading-tight">
@@ -74,8 +75,8 @@ export function App() {
           <a href="#/settings" className="rounded-lg p-2 hover:bg-white/10" aria-label="الإعدادات"><Icon name="settings" /></a>
         </div>
       </header>
-      <main className="flex-1 px-4 pb-28 pt-4"><Routes path={path} query={query} /></main>
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <main className="print-area flex-1 px-4 pb-28 pt-4"><Routes path={path} query={query} /></main>
+      <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <ul className="mx-auto grid max-w-xl grid-cols-4">
           {TABS.map((t) => (
             <li key={t.href}>

@@ -75,7 +75,7 @@ export class ReturnsService {
       if (original) {
         const ol = await q1<any>(
           `SELECT unit_price, discount_pct, tax_rate, tax_category_code, unit_cost FROM invoice_lines
-            WHERE invoice_id = $1 AND product_id = $2 AND unit_id = $3 ORDER BY line_no LIMIT 1`,
+            WHERE invoice_id = $1 AND product_id = $2 AND unit_id = $3 ORDER BY is_bonus, line_no LIMIT 1`,
           [original.id, u.productId, u.unitId],
         );
         if (!ol) throw new AppError('NOT_IN_INVOICE', `الصنف ${u.productName} بهذه الوحدة غير موجود في الفاتورة الأصلية`);

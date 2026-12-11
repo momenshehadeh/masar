@@ -70,7 +70,7 @@ export function InvoiceDocument({ inv, compact }: { inv: any; compact?: boolean 
             {inv.lines.map((l: any) => (
               <tr key={l.line_no}>
                 <td className="text-muted"><span className="num">{l.line_no}</span></td>
-                <td className={compact ? 'min-w-[8rem]' : 'min-w-[12rem]'}><div className="font-medium">{l.product_name}</div></td>
+                <td className={compact ? 'min-w-[8rem]' : 'min-w-[12rem]'}><div className="font-medium">{l.product_name}{l.is_bonus && <Badge tone="accent" className="ms-1.5">بونص</Badge>}</div></td>
                 <td className="n"><span className="num">{fmtQty(l.qty)}</span> <span className="text-xs text-muted">{l.unit_name}</span></td>
                 <td className="n"><Money v={l.unit_price} /></td>
                 {hasDiscount && <td className="n">{Number(l.discount_amount) > 0 ? <><Money v={l.discount_amount} /> <span className="text-xs text-muted num">({fmtDecimal(l.discount_pct, 2, { trim: true })}%)</span></> : '—'}</td>}

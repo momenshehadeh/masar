@@ -42,3 +42,7 @@ export const SOURCE_TYPE: Record<string, string> = {
 export const TAX_KIND: Record<string, string> = { standard: 'عامة', reduced: 'مخفّضة', zero: 'نسبة صفر', exempt: 'معفى' };
 export const VISIT_OUTCOME: Record<string, string> = { sale: 'بيع', no_sale: 'بدون بيع', collection: 'تحصيل', return: 'مرتجع' };
 export const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+export const ORDER_STATUS: Record<string, { label: string; tone: 'info' | 'ok' | 'neutral' }> = {
+  open: { label: 'مفتوحة', tone: 'info' }, fulfilled: { label: 'منفذة', tone: 'ok' }, cancelled: { label: 'ملغاة', tone: 'neutral' },
+};

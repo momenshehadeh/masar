@@ -47,6 +47,11 @@ const P = {
   payroll: ['accountant'],
   vehicles: ['accountant', 'sales_manager', 'supervisor', 'storekeeper'],
   vehiclesEdit: ['accountant', 'sales_manager', 'storekeeper'],
+  promotions: ['sales_manager', 'accountant', 'supervisor'],
+  promotionsEdit: ['sales_manager', 'accountant'],
+  orders: ['sales_manager', 'supervisor', 'storekeeper', 'accountant'],
+  ordersLoading: ['sales_manager', 'supervisor', 'storekeeper', 'accountant'],
+  ordersCancel: ['sales_manager', 'supervisor'],
 } satisfies Record<string, Role[]>;
 
 export type Perm = keyof typeof P;

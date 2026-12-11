@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Icon } from '@/components/icons';
 import { useToast } from '@/components/toast';
 import { Badge, Button, Card, EmptyState, Modal, Money, Num } from '@/components/ui';
-import { fmtDateTime } from '@/lib/format';
+import { fmtDate, fmtDateTime, fmtQty } from '@/lib/format';
 import { mapsUrl } from '@/lib/geo';
 import { NO_SALE_REASONS, PAYMENT_TYPE } from '@/lib/labels';
 import { milliToStr, toMilli } from '@/lib/money';
@@ -28,6 +28,7 @@ export function CustomerPage({ id }: { id: string }) {
   const limit = toMilli(c.credit_limit);
   const available = limit > 0n ? milliToStr(limit - toMilli(c.balance) > 0n ? limit - toMilli(c.balance) : 0n) : null;
   const mine = docs.filter((d) => d.customerId === id);
+  const orders = view!.openOrders.filter((o) => o.customerId === id);
   const localIds = new Set(docs.map((d) => d.localId));
   const serverInv = bundle.recent.invoices.filter((i) => i.customer_id === id && !localIds.has(i.client_uuid)).slice(0, 5);
 
@@ -73,8 +74,25 @@ export function CustomerPage({ id }: { id: string }) {
         <Action href={`#/c/${id}/return?kind=return`} icon="return" label="مرتجع" tone="text-info" />
         <Action href={`#/c/${id}/return?kind=damage`} icon="alert" label="تالف" tone="text-bad" />
         <Action href={`#/c/${id}/payment`} icon="cash" label="تحصيل" tone="text-ok" />
-        <Action onClick={() => { setReason(''); setNoSale(true); }} icon="ban" label="لا يوجد بيع" tone="text-muted" />
+        <Action href={`#/c/${id}/order`} icon="list" label="طلبية مسبقة" tone="text-brand-fg" />
+        <Action onClick={() => { setReason(''); setNoSale(true); }} icon="ban" label="لا يوجد بيع" tone="text-muted col-span-2 !h-14 !flex-row" />
       </div>
+
+      {orders.length > 0 && (
+        <Card title="طلبيات مفتوحة" bodyClass="p-0">
+          <ul className="divide-y divide-line">
+            {orders.map((o) => (
+              <li key={o.key} className="flex items-center justify-between gap-2 p-3 text-sm">
+                <div className="min-w-0">
+                  <div className="font-medium">طلبية <span className="num">{o.number}</span></div>
+                  <div className="text-xs text-muted">تسليم <Num>{fmtDate(o.deliveryDate)}</Num> · {o.lines.map((l) => `${bundle.products.find((p) => p.id === l.productId)?.name ?? ''} ${fmtQty(l.qty)}`).join('، ')}</div>
+                </div>
+                <a href={`#/c/${id}/invoice?order=${o.key}`} className="shrink-0 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white">تحويل لفاتورة</a>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Card title="آخر الحركات" bodyClass="p-0">
         {mine.length === 0 && serverInv.length === 0 ? <div className="p-4 text-sm text-muted">لا توجد حركات حديثة لهذا العميل.</div> : (

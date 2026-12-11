@@ -35,6 +35,7 @@ export const kv = {
 
 export const docsDb = {
   all: <T>() => tx<T[]>('docs', 'readonly', (s) => s.getAll() as IDBRequest<T[]>),
+  get: <T>(id: string) => tx<T | undefined>('docs', 'readonly', (s) => s.get(id) as IDBRequest<T | undefined>),
   put: (d: { localId: string }) => tx('docs', 'readwrite', (s) => s.put(d)).then(() => undefined),
   del: (id: string) => tx('docs', 'readwrite', (s) => s.delete(id)).then(() => undefined),
 };
