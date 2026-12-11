@@ -15,7 +15,7 @@ export const newLine = (): StockLine => ({ key: String(k++), productId: '', unit
 
 /** أسطر مستند مخزون: صنف + وحدة + كمية (+ تكلفة ودفعة للاستلام) */
 export function StockLinesEditor({ lines, setLines, products, mode, available }:
-  { lines: StockLine[]; setLines: (l: StockLine[]) => void; products: Product[]; mode: 'receipt' | 'transfer' | 'adjustment'; available?: Record<string, string> }) {
+  { lines: StockLine[]; setLines: (l: StockLine[]) => void; products: Product[]; mode: 'receipt' | 'purchase_return' | 'transfer' | 'adjustment'; available?: Record<string, string> }) {
   const items = useMemo(() => products.map((p) => ({
     id: p.id, label: p.name, sub: `${p.sku}${available ? ` · المتوفر ${fmtQty(available[p.id] ?? 0)} ${p.base_unit}` : ''}`,
   })), [products, available]);
@@ -41,9 +41,9 @@ export function StockLinesEditor({ lines, setLines, products, mode, available }:
               <Field label={mode === 'adjustment' ? 'الفرق (+ زيادة / − نقص)' : 'الكمية'} className="sm:col-span-2">
                 <input className="input" dir="ltr" inputMode="decimal" value={l.qty} required onChange={(e) => upd(i, { qty: e.target.value })} placeholder={mode === 'adjustment' ? '-2' : '0'} />
               </Field>
-              {mode === 'receipt' && (
-                <Field label="تكلفة الوحدة" className="sm:col-span-2">
-                  <input className="input" dir="ltr" inputMode="decimal" value={l.unitCost ?? ''} required onChange={(e) => upd(i, { unitCost: e.target.value })} placeholder="0.000" />
+              {(mode === 'receipt' || mode === 'purchase_return') && (
+                <Field label={mode === 'receipt' ? 'تكلفة الوحدة' : 'سعر الإرجاع'} className="sm:col-span-2">
+                  <input className="input" dir="ltr" inputMode="decimal" value={l.unitCost ?? ''} required={mode === 'receipt'} onChange={(e) => upd(i, { unitCost: e.target.value })} placeholder="0.000" />
                 </Field>
               )}
               {batches && (

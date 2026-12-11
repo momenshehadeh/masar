@@ -8,7 +8,7 @@ export function StockActions() {
   const r = user?.role;
   return (
     <>
-      {can(r, 'receipts') && <LinkButton href="/stock/receipt" variant="primary" icon="plus" size="sm">استلام بضاعة</LinkButton>}
+      {can(r, 'receipts') && <LinkButton href="/purchases/new" variant="primary" icon="plus" size="sm">فاتورة شراء</LinkButton>}
       {can(r, 'transfers') && <>
         <LinkButton href="/stock/transfer?type=load" icon="truck" size="sm">تحميل سيارة</LinkButton>
         <LinkButton href="/stock/transfer?type=unload" icon="truck" size="sm">تفريغ سيارة</LinkButton>

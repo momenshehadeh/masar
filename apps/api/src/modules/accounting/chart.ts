@@ -8,6 +8,7 @@ export const DEFAULT_ACCOUNTS = [
   { code: '1301', name: 'المخزون', type: 'asset', key: 'INVENTORY' },
   { code: '1401', name: 'ضريبة مبيعات مدخلات', type: 'asset', key: 'GST_INPUT' },
   { code: '2101', name: 'ذمم الموردين', type: 'liability', key: 'AP' },
+  { code: '2102', name: 'شيكات آجلة الدفع', type: 'liability', key: 'CHEQUES_PAYABLE' },
   { code: '2201', name: 'ضريبة المبيعات المستحقة', type: 'liability', key: 'GST_OUTPUT' },
   { code: '3101', name: 'رأس المال', type: 'equity', key: 'CAPITAL' },
   { code: '3201', name: 'أرباح مدوّرة', type: 'equity', key: 'RETAINED' },

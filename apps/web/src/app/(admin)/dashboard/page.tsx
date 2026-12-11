@@ -39,7 +39,7 @@ function Welcome() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[
           { href: '/stock', label: 'أرصدة المخزون', icon: 'box' },
-          { href: '/stock/receipt', label: 'استلام بضاعة', icon: 'plus' },
+          { href: '/purchases/new', label: 'فاتورة شراء', icon: 'plus' },
           { href: '/stock/transfer?type=load', label: 'تحميل سيارة', icon: 'truck' },
           { href: '/stock/transfer?type=unload', label: 'تفريغ سيارة', icon: 'truck' },
           { href: '/stock/expiring', label: 'قريبة الانتهاء', icon: 'clock' },

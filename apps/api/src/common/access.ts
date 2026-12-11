@@ -13,4 +13,6 @@ export const VIEW = {
   salesReports: ['sales_manager', 'supervisor', 'accountant'],
   /** مطابقة السيارة وتحليل المرتجعات تخص حركة البضاعة أيضاً */
   stockReports: ['sales_manager', 'supervisor', 'accountant', 'storekeeper'],
+  /** الموردون وفواتير الشراء وسندات الصرف */
+  purchases: ['accountant', 'storekeeper', 'sales_manager'],
 } satisfies Record<string, Role[]>;

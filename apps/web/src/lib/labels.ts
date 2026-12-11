@@ -29,11 +29,12 @@ export const RETURN_STATUS: Record<string, string> = { pending: 'بانتظار 
 export const EINV_STATUS: Record<string, string> = { pending: 'بانتظار الإرسال', accepted: 'مقبولة', failed: 'فشل الإرسال' };
 export const WAREHOUSE_TYPE: Record<string, string> = { main: 'رئيسي', branch: 'فرعي', van: 'سيارة', damaged: 'توالف' };
 export const STOCK_DOC_TYPE: Record<string, string> = {
-  receipt: 'استلام بضاعة', load: 'تحميل سيارة', unload: 'تفريغ سيارة', transfer: 'تحويل', adjustment: 'تسوية جرد', damage_writeoff: 'إتلاف',
+  receipt: 'فاتورة شراء', purchase_return: 'مرتجع مشتريات', load: 'تحميل سيارة', unload: 'تفريغ سيارة', transfer: 'تحويل', adjustment: 'تسوية جرد', damage_writeoff: 'إتلاف',
 };
 export const ACCOUNT_TYPE: Record<string, string> = { asset: 'أصول', liability: 'خصوم', equity: 'حقوق ملكية', revenue: 'إيرادات', expense: 'مصاريف' };
 export const SOURCE_TYPE: Record<string, string> = {
-  invoice: 'فاتورة مبيعات', return: 'مرتجع', damage: 'تالف', payment: 'سند قبض', settlement: 'تسوية نقدية', receipt: 'استلام بضاعة',
+  invoice: 'فاتورة مبيعات', return: 'مرتجع', damage: 'تالف', payment: 'سند قبض', settlement: 'تسوية نقدية', receipt: 'فاتورة شراء', purchase_return: 'مرتجع مشتريات',
+  supplier_payment: 'سند صرف', supplier_opening: 'رصيد افتتاحي',
   adjustment: 'تسوية جرد', damage_writeoff: 'إتلاف', manual: 'قيد يدوي', load: 'تحميل', unload: 'تفريغ', transfer: 'تحويل',
 };
 export const TAX_KIND: Record<string, string> = { standard: 'عامة', reduced: 'مخفّضة', zero: 'نسبة صفر', exempt: 'معفى' };

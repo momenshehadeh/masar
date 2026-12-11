@@ -36,6 +36,15 @@ const NAV: Group[] = [
     ],
   },
   {
+    label: 'المشتريات',
+    items: [
+      { href: '/purchases', label: 'فواتير الشراء', icon: 'invoice', perm: 'purchasesView' },
+      { href: '/suppliers', label: 'الموردون', icon: 'truck', perm: 'purchasesView' },
+      { href: '/supplier-payments', label: 'سندات الصرف', icon: 'cash', perm: 'purchasesView' },
+      { href: '/reports/ap-aging', label: 'أعمار ذمم الموردين', icon: 'clock', perm: 'purchasesView' },
+    ],
+  },
+  {
     label: 'التقارير',
     items: [
       { href: '/reports/products', label: 'ربحية الأصناف', icon: 'chart', perm: 'reports' },

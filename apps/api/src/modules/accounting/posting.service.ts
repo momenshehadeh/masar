@@ -10,6 +10,7 @@ export interface PostLine {
   debit?: Num;
   credit?: Num;
   customerId?: string | null;
+  supplierId?: string | null;
   repId?: string | null;
   warehouseId?: string | null;
   memo?: string;
@@ -70,9 +71,9 @@ export class PostingService {
       const accountId = typeof l.account === 'string' ? await this.accountId(l.account) : l.account.id;
       for (const [d, c] of parts) {
         await q(
-          `INSERT INTO journal_lines(tenant_id, entry_id, account_id, debit, credit, customer_id, rep_id, warehouse_id, memo)
-           VALUES (app_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8)`,
-          [entry!.id, accountId, s3(d), s3(c), l.customerId ?? null, l.repId ?? null, l.warehouseId ?? null, l.memo ?? null],
+          `INSERT INTO journal_lines(tenant_id, entry_id, account_id, debit, credit, customer_id, supplier_id, rep_id, warehouse_id, memo)
+           VALUES (app_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [entry!.id, accountId, s3(d), s3(c), l.customerId ?? null, l.supplierId ?? null, l.repId ?? null, l.warehouseId ?? null, l.memo ?? null],
         );
       }
     }
