@@ -1,11 +1,9 @@
 import { Controller, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { config } from '../../config';
 import { ctx } from '../../common/db';
 import { AppError } from '../../common/errors';
+import { saveImage } from '../../common/storage';
 
 const TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
@@ -17,19 +15,15 @@ export function sniffImage(buf: Buffer): 'jpg' | 'png' | 'webp' | null {
   return null;
 }
 
-/** رفع صور التوالف والأختام. الأسماء عشوائية غير قابلة للتخمين؛ في الإنتاج تُنقل إلى S3 بروابط موقّعة. */
+/** رفع صور التوالف والأختام. الأسماء عشوائية غير قابلة للتخمين؛ على Vercel تُحفظ في Vercel Blob. */
 @Controller('uploads')
 export class UploadsController {
   @Post()
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
-  upload(@UploadedFile() file?: Express.Multer.File) {
+  async upload(@UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new AppError('FILE_REQUIRED', 'الملف مطلوب');
     const ext = sniffImage(file.buffer);
     if (!ext || TYPES[file.mimetype] === undefined) throw new AppError('FILE_TYPE', 'الصور فقط (JPG, PNG, WEBP)');
-    const dir = join(config.uploadDir, ctx().tenantId);
-    mkdirSync(dir, { recursive: true });
-    const name = `${randomUUID()}.${ext}`;
-    writeFileSync(join(dir, name), file.buffer);
-    return { url: `/uploads/${ctx().tenantId}/${name}` };
+    return { url: await saveImage(ctx().tenantId, `${randomUUID()}.${ext}`, file.buffer) };
   }
 }

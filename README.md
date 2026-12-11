@@ -62,6 +62,33 @@ cd apps/web && pnpm dev
 
 ثم افتح `http://localhost:3000`.
 
+### النشر على Vercel (المعتمد حالياً)
+
+مشروعان على Vercel من نفس المستودع، في فريق Masar (`vercel.com/masar-org`):
+
+| المشروع | المجلد الجذري | الإعدادات |
+|---|---|---|
+| `masar-api` | `apps/api` | `apps/api/vercel.json`: دالة واحدة تشغّل NestJS، والترحيل والبيانات التجريبية تُنفَّذ أثناء البناء، وCron يومي لإرسال الفواتير الإلكترونية. |
+| `masar-web` | `apps/web` | `apps/web/vercel.json`: يبني تطبيق المندوب داخل `/app` ثم Next.js، ويمرّر `/api` لمشروع الخادم. |
+
+قاعدة البيانات Neon Postgres، والصور على Vercel Blob، وكلاهما مربوط بمشروع `masar-api` من تبويب Storage.
+
+متغيرات `masar-api`:
+
+| المتغير | القيمة |
+|---|---|
+| `DATABASE_URL`، `OWNER_DATABASE_URL` | رابط Neon **غير المجمّع** (`DATABASE_URL_UNPOOLED`). |
+| `APP_DB_ROLE` | اسم مستخدم قاعدة البيانات في الرابط (مثل `neondb_owner`). |
+| `JWT_SECRET` | سلسلة عشوائية 32 حرفاً على الأقل. |
+| `CRON_SECRET` | سلسلة عشوائية؛ Vercel ترسلها مع استدعاء الـ Cron. |
+| `EINVOICE_INTERVAL_MS` | `0` (لا يوجد مؤقت دائم على Vercel). |
+| `NODE_ENV` | `production` |
+| `SEED_DEMO` | `true` للشركة التجريبية، `false` للتشغيل الفعلي. |
+| `BLOB_READ_WRITE_TOKEN` | يُضاف تلقائياً عند ربط Blob. |
+| `NODEJS_HELPERS` | `0` (حتى يقرأ NestJS جسم الطلب بنفسه). |
+
+متغيرات `masar-web`: `API_INTERNAL_URL` = رابط مشروع `masar-api`، و`NEXT_PUBLIC_API_URL` = `/api`.
+
 ### النشر على AWS (خادم كامل)
 
 دليل كامل خطوة بخطوة في [`deploy/aws/README.md`](deploy/aws/README.md): خادم EC2 واحد بقاعدة بيانات، وHTTPS تلقائي، ونسخ احتياطي يومي، وإنشاء شركة حقيقية.

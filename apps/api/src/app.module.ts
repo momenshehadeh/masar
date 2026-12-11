@@ -10,6 +10,7 @@ import { AuthController } from './modules/auth/auth.controller';
 import { CatalogController } from './modules/catalog/catalog.controller';
 import { CustomersController } from './modules/customers/customers.controller';
 import { EInvoiceController } from './modules/einvoice/einvoice.controller';
+import { EInvoiceCronController } from './modules/einvoice/einvoice-cron.controller';
 import { EInvoiceService } from './modules/einvoice/einvoice.service';
 import { RepController } from './modules/rep/rep.controller';
 import { ReportsController } from './modules/reports/reports.controller';
@@ -27,7 +28,7 @@ import { HealthController } from './health.controller';
 @Module({
   controllers: [
     HealthController, AuthController, UsersController, CatalogController, CustomersController, StockController, SalesController,
-    RepController, AccountingController, ReportsController, EInvoiceController, UploadsController, AssistantController,
+    RepController, AccountingController, ReportsController, EInvoiceController, EInvoiceCronController, UploadsController, AssistantController,
   ],
   providers: [
     PostingService, StockService, StockDocsService, InvoicesService, ReturnsService, PaymentsService, EInvoiceService, AssistantService,

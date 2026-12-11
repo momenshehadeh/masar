@@ -8,11 +8,10 @@
  */
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Pool } from 'pg';
 import { config } from '../config';
 import { closePool, getPool, q, q1, Role, withTenant } from '../common/db';
+import { saveImage } from '../common/storage';
 import { PostingService } from '../modules/accounting/posting.service';
 import { InvoicesService } from '../modules/sales/invoices.service';
 import { PaymentsService } from '../modules/sales/payments.service';
@@ -177,10 +176,7 @@ async function main() {
   });
   Object.assign(ids, { admin: setup.admin });
 
-  const dir = join(config.uploadDir, tenantId);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'sample-damage.png'), PNG);
-  const photoUrl = `/uploads/${tenantId}/sample-damage.png`;
+  const photoUrl = await saveImage(tenantId, 'sample-damage.png', PNG);
 
   // ---------- simulation ----------
   const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Amman' }));

@@ -20,7 +20,8 @@ function securityHeaders() {
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: ${apiOrigin}`.trim(),
+    // الصور المرفوعة على Vercel Blob
+    `img-src 'self' data: blob: https://*.public.blob.vercel-storage.com ${apiOrigin}`.trim(),
     "font-src 'self' data:",
     `connect-src 'self' ${apiOrigin}`.trim(),
     "object-src 'none'",

@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "REP_BASE=/app/ REP_OUT=../web/public/app pnpm --filter @masar/rep build && next build",
+  "regions": ["fra1"]
+}
