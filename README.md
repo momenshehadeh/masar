@@ -85,6 +85,8 @@ cd apps/web && pnpm dev
 | `BLOB_READ_WRITE_TOKEN` | يُضاف تلقائياً عند ربط Blob. |
 | `NODEJS_HELPERS` | `0` (حتى يقرأ NestJS جسم الطلب بنفسه). |
 
+إنشاء شركة حقيقية على Vercel (بدون سطر أوامر): أضف لمشروع `masar-api` المتغيرات `COMPANY_CODE` (رمز الدخول) و`COMPANY_NAME` و`COMPANY_OWNER` (اختياري، الافتراضي `admin`) و`COMPANY_PASSWORD` (8 أحرف على الأقل)، ثم أعد النشر. تُنشأ الشركة مرة واحدة أثناء البناء؛ احذف `COMPANY_PASSWORD` بعد أول دخول.
+
 متغيرات `masar-web`: `API_INTERNAL_URL` = رابط مشروع `masar-api` (مثل `https://masar-api-phi.vercel.app`)؛ الواجهة تستخدم `/api` تلقائياً.
 
 ### النشر على AWS (خادم كامل)

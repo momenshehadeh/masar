@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm build && node dist/db/migrate.js && node dist/db/seed.js",
+  "buildCommand": "pnpm build && node dist/db/migrate.js && node dist/db/seed.js && node dist/db/bootstrap-company.js",
   "outputDirectory": "public",
   "regions": ["fra1"],
   "functions": {
