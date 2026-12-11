@@ -13,21 +13,21 @@
 /* ---------- design tokens ---------- */
 :root {
   color-scheme: light;
-  --bg: #f3f5f6;
+  --bg: #f6f9f9;
   --surface: #ffffff;
   --surface-2: #f7f9fa;
   --surface-3: #eef2f3;
-  --fg: #172326;
-  --muted: #5a6a6f;
+  --fg: #0f2a2e;
+  --muted: #5b6b6e;
   --faint: #8a979b;
   --line: #e1e7e9;
   --line-strong: #cbd5d8;
-  --brand: #0f5d6e;
-  --brand-hover: #0b4a58;
-  --brand-fg: #0f5d6e;
-  --brand-soft: #e3f0f2;
-  --accent: #c2732a;
-  --accent-soft: #f8ebde;
+  --brand: #0b7a71;
+  --brand-hover: #095f58;
+  --brand-fg: #0b7a71;
+  --brand-soft: #e6f7f4;
+  --accent: #c2410c;
+  --accent-soft: #ffede6;
   --ok: #1f7a4d;
   --ok-soft: #e2f3ea;
   --warn: #a35d00;
@@ -37,8 +37,8 @@
   --info: #2457a6;
   --info-soft: #e5edfa;
   --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.06);
-  --chart-1: #00809a;
-  --chart-2: #c2732a;
+  --chart-1: #10a99b;
+  --chart-2: #ff7a59;
   --chart-grid: #e6ebed;
 }
 
@@ -54,11 +54,11 @@
     --faint: #72858b;
     --line: #26363b;
     --line-strong: #34484e;
-    --brand: #137487;
-    --brand-hover: #188aa0;
-    --brand-fg: #6cc3d4;
-    --brand-soft: #143a43;
-    --accent: #e08f45;
+    --brand: #0b7a71;
+    --brand-hover: #0e8f84;
+    --brand-fg: #5fd4c6;
+    --brand-soft: #123c39;
+    --accent: #ff8f70;
     --accent-soft: #3b2816;
     --ok: #4cc287;
     --ok-soft: #133426;
@@ -69,8 +69,8 @@
     --info: #7fa9ec;
     --info-soft: #182a45;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
-    --chart-1: #2a9bb3;
-    --chart-2: #d97a35;
+    --chart-1: #2cc2b3;
+    --chart-2: #ff8f70;
     --chart-grid: #24343a;
   }
 }
@@ -158,7 +158,7 @@ textarea.input { min-height: 4.5rem; }
 /* ---------- print ---------- */
 @media print {
   @page { size: A4; margin: 12mm; }
-  :root { color-scheme: light; --bg: #fff; --surface: #fff; --surface-2: #f4f6f7; --surface-3: #eef1f2; --fg: #000; --muted: #333; --faint: #555; --line: #bbb; --line-strong: #888; --brand-fg: #0f5d6e; --shadow: none; }
+  :root { color-scheme: light; --bg: #fff; --surface: #fff; --surface-2: #f4f6f7; --surface-3: #eef1f2; --fg: #000; --muted: #333; --faint: #555; --line: #bbb; --line-strong: #888; --brand-fg: #0b7a71; --shadow: none; }
   html, body { background: #fff !important; color: #000 !important; }
   .no-print { display: none !important; }
   .print-only { display: block !important; }

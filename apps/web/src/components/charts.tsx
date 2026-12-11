@@ -6,10 +6,10 @@ import { fmtMoney } from '@/lib/format';
 /** يقرأ ألوان الرسم من متغيرات CSS ويتبع الوضع الداكن */
 function useChartColors() {
   const read = () => {
-    if (typeof window === 'undefined') return { c1: '#00809a', c2: '#c2732a', grid: '#e6ebed', muted: '#5a6a6f', surface: '#fff' };
+    if (typeof window === 'undefined') return { c1: '#10a99b', c2: '#ff7a59', grid: '#e6ebed', muted: '#5a6a6f', surface: '#fff' };
     const s = getComputedStyle(document.documentElement);
     const v = (k: string, d: string) => s.getPropertyValue(k).trim() || d;
-    return { c1: v('--chart-1', '#00809a'), c2: v('--chart-2', '#c2732a'), grid: v('--chart-grid', '#e6ebed'), muted: v('--muted', '#5a6a6f'), surface: v('--surface', '#fff') };
+    return { c1: v('--chart-1', '#10a99b'), c2: v('--chart-2', '#ff7a59'), grid: v('--chart-grid', '#e6ebed'), muted: v('--muted', '#5a6a6f'), surface: v('--surface', '#fff') };
   };
   const [c, setC] = useState(read);
   useEffect(() => {

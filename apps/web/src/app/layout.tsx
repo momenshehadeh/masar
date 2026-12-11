@@ -12,7 +12,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#0f5d6e' },
+    { media: '(prefers-color-scheme: light)', color: '#10a99b' },
     { media: '(prefers-color-scheme: dark)', color: '#0d1517' },
   ],
 };
