@@ -13,6 +13,7 @@ import { createTenant } from '../modules/tenants/tenant-setup';
  * COMPANY_PASSWORD  كلمة مرور المالك، 8 أحرف على الأقل. احذفها من الإعدادات بعد أول دخول.
  *
  * إذا كانت الشركة موجودة لا يتغير شيء، ولا تُطبع كلمة المرور أبداً.
+ * الشركة التجريبية demo لها متغير منفصل: SEED_DEMO=true (انظر seed.ts).
  */
 async function main() {
   const clean = (v?: string) => (v ?? '').trim().replace(/^["']|["']$/g, '');
