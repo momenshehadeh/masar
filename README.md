@@ -77,12 +77,10 @@ cd apps/web && pnpm dev
 
 | المتغير | القيمة |
 |---|---|
-| `DATABASE_URL`، `OWNER_DATABASE_URL` | رابط Neon **غير المجمّع** (`DATABASE_URL_UNPOOLED`). |
-| `APP_DB_ROLE` | اسم مستخدم قاعدة البيانات في الرابط (مثل `neondb_owner`). |
+| `DATABASE_URL_UNPOOLED` | يضيفه Neon تلقائياً عند الربط؛ الخادم يستخدمه للتطبيق والترحيل، ودور التطبيق هو مستخدم الرابط. |
 | `JWT_SECRET` | سلسلة عشوائية 32 حرفاً على الأقل. |
 | `CRON_SECRET` | سلسلة عشوائية؛ Vercel ترسلها مع استدعاء الـ Cron. |
 | `EINVOICE_INTERVAL_MS` | `0` (لا يوجد مؤقت دائم على Vercel). |
-| `NODE_ENV` | `production` |
 | `SEED_DEMO` | `true` للشركة التجريبية، `false` للتشغيل الفعلي. |
 | `BLOB_READ_WRITE_TOKEN` | يُضاف تلقائياً عند ربط Blob. |
 | `NODEJS_HELPERS` | `0` (حتى يقرأ NestJS جسم الطلب بنفسه). |

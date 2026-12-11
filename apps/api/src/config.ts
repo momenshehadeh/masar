@@ -15,13 +15,21 @@ function jwtSecret(): string {
   return v;
 }
 
+// على Vercel مع Neon: DATABASE_URL مجمّع (PgBouncer) لا يقبل إعداد المنطقة الزمنية عند الاتصال،
+// فنستخدم الرابط المباشر DATABASE_URL_UNPOOLED إن وُجد، ودور التطبيق هو مستخدم الرابط نفسه (FORCE RLS يحميه).
+const directUrl = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+const directUser = (() => {
+  try { return directUrl ? decodeURIComponent(new URL(directUrl).username) : undefined; } catch { return undefined; }
+})();
+
 export const config = {
   port: Number(process.env.PORT ?? 4000),
   /** اتصال التطبيق: دور بدون صلاحيات مالك — يخضع لـ RLS */
-  databaseUrl: req('DATABASE_URL', 'postgres://masar_app:masar_app@localhost:5432/masar'),
+  databaseUrl: process.env.DATABASE_URL_UNPOOLED || req('DATABASE_URL', 'postgres://masar_app:masar_app@localhost:5432/masar'),
   /** اتصال المالك: للترحيل وإنشاء الشركات فقط */
-  ownerDatabaseUrl: req('OWNER_DATABASE_URL', 'postgres://masar_owner:masar_owner@localhost:5432/masar'),
-  appDbRole: req('APP_DB_ROLE', 'masar_app'),
+  ownerDatabaseUrl: process.env.OWNER_DATABASE_URL || process.env.DATABASE_URL_UNPOOLED
+    || req('OWNER_DATABASE_URL', 'postgres://masar_owner:masar_owner@localhost:5432/masar'),
+  appDbRole: process.env.APP_DB_ROLE || (process.env.DATABASE_URL_UNPOOLED ? directUser! : req('APP_DB_ROLE', 'masar_app')),
   jwtSecret: jwtSecret(),
   jwtTtl: process.env.JWT_TTL ?? '12h',
   uploadDir: process.env.UPLOAD_DIR ?? 'uploads',
