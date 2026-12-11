@@ -44,6 +44,7 @@ export const expenseSchema = z.object({
   reference: z.string().nullable().optional(),
   notes: z.string().max(500).nullable().optional(),
   attachmentUrl: z.string().max(1000).nullable().optional(),
+  odometer: z.number().int().min(0).max(5_000_000).nullable().optional(),
   date: z.string().datetime().optional(),
 }).refine((v) => !!v.moneyAccountId !== !!v.repId, { message: 'اختر جهة الدفع: صندوق/بنك أو كاش مندوب', path: ['moneyAccountId'] });
 
@@ -263,10 +264,10 @@ export class FinanceService {
     const total = D(b.amount).add(tax);
     const number = await nextNumber(SEQ.expense);
     const e = await q1<{ id: string }>(
-      `INSERT INTO expenses(tenant_id, number, expense_date, account_id, amount, tax_amount, money_account_id, rep_id, warehouse_id, payee, reference, notes, attachment_url, created_by)
-       VALUES (app_tenant_id(), $1, coalesce($2::timestamptz, now()), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+      `INSERT INTO expenses(tenant_id, number, expense_date, account_id, amount, tax_amount, money_account_id, rep_id, warehouse_id, payee, reference, notes, attachment_url, created_by, odometer)
+       VALUES (app_tenant_id(), $1, coalesce($2::timestamptz, now()), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
       [number, b.date ?? null, cat.id, s3(b.amount), s3(tax), b.moneyAccountId ?? null, b.repId ?? null, b.warehouseId ?? null,
-        b.payee ?? null, b.reference ?? null, b.notes ?? null, b.attachmentUrl ?? null, ctx().userId],
+        b.payee ?? null, b.reference ?? null, b.notes ?? null, b.attachmentUrl ?? null, ctx().userId, b.warehouseId ? (b.odometer ?? null) : null],
     );
     await this.posting.post({
       date: b.date, description: `مصروف ${number}: ${cat.name}${b.payee ? ` — ${b.payee}` : ''} (من ${source.label})`, sourceType: 'expense', sourceId: e!.id,

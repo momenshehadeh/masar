@@ -7,8 +7,12 @@ export const DEFAULT_ACCOUNTS = [
   { code: '1201', name: 'ذمم العملاء', type: 'asset', key: 'AR' },
   { code: '1301', name: 'المخزون', type: 'asset', key: 'INVENTORY' },
   { code: '1401', name: 'ضريبة مبيعات مدخلات', type: 'asset', key: 'GST_INPUT' },
+  { code: '1402', name: 'سلف الموظفين', type: 'asset', key: 'EMPLOYEE_ADVANCES' },
   { code: '2101', name: 'ذمم الموردين', type: 'liability', key: 'AP' },
   { code: '2102', name: 'شيكات آجلة الدفع', type: 'liability', key: 'CHEQUES_PAYABLE' },
+  { code: '2103', name: 'رواتب مستحقة الدفع', type: 'liability', key: 'SALARIES_PAYABLE' },
+  { code: '2104', name: 'الضمان الاجتماعي المستحق', type: 'liability', key: 'SSC_PAYABLE' },
+  { code: '2105', name: 'ضريبة دخل الموظفين المستحقة', type: 'liability', key: 'INCOME_TAX_PAYABLE' },
   { code: '2201', name: 'ضريبة المبيعات المستحقة', type: 'liability', key: 'GST_OUTPUT' },
   { code: '3101', name: 'رأس المال', type: 'equity', key: 'CAPITAL' },
   { code: '3201', name: 'أرباح مدوّرة', type: 'equity', key: 'RETAINED' },
@@ -20,11 +24,13 @@ export const DEFAULT_ACCOUNTS = [
   { code: '5202', name: 'عجز نقدية', type: 'expense', key: 'CASH_SHORT' },
   { code: '5203', name: 'فروقات الجرد', type: 'expense', key: 'INVENTORY_VARIANCE' },
   { code: '5301', name: 'مصاريف تشغيلية', type: 'expense', key: 'OPEX' },
+  { code: '5302', name: 'رواتب وأجور', type: 'expense', key: 'SALARIES' },
+  { code: '5310', name: 'مساهمة الضمان الاجتماعي (حصة الشركة)', type: 'expense', key: 'SSC_EXPENSE' },
+  { code: '5311', name: 'عمولات المندوبين', type: 'expense', key: 'COMMISSIONS' },
 ] as const;
 
-/** حسابات مصاريف جاهزة بدون مفتاح نظامي: تظهر كتصنيفات في شاشة المصاريف، والمحاسب يضيف غيرها */
+/** حسابات مصاريف جاهزة بدون مفتاح نظامي: تظهر كتصنيفات في شاشة المصاريف، والمحاسب يضيف غيرها (الرواتب تُسجَّل من مسيّر الرواتب) */
 export const EXPENSE_ACCOUNTS = [
-  { code: '5302', name: 'رواتب وأجور' },
   { code: '5303', name: 'وقود ومحروقات' },
   { code: '5304', name: 'صيانة السيارات' },
   { code: '5305', name: 'إيجارات' },

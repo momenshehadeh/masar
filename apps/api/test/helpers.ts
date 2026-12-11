@@ -24,6 +24,7 @@ export class Api {
   get(path: string) { return request(this.app.getHttpServer()).get(`/api${path}`).set(this.h()); }
   post(path: string, body?: unknown) { return request(this.app.getHttpServer()).post(`/api${path}`).set(this.h()).send(body as any); }
   patch(path: string, body?: unknown) { return request(this.app.getHttpServer()).patch(`/api${path}`).set(this.h()).send(body as any); }
+  delete(path: string) { return request(this.app.getHttpServer()).delete(`/api${path}`).set(this.h()); }
   put(path: string, body?: unknown) { return request(this.app.getHttpServer()).put(`/api${path}`).set(this.h()).send(body as any); }
 
   async as(tenant: string, username: string, password: string): Promise<Api> {

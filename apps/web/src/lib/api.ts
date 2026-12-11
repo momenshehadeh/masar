@@ -94,6 +94,7 @@ export const get = <T = any>(path: string, signal?: AbortSignal) => api<T>(path,
 export const post = <T = any>(path: string, body?: unknown) => api<T>(path, { method: 'POST', body: body ?? {} });
 export const patch = <T = any>(path: string, body: unknown) => api<T>(path, { method: 'PATCH', body });
 export const put = <T = any>(path: string, body: unknown) => api<T>(path, { method: 'PUT', body });
+export const del = <T = any>(path: string) => api<T>(path, { method: 'DELETE' });
 
 export async function upload(file: File): Promise<string> {
   const form = new FormData();

@@ -132,6 +132,17 @@ export class ClosingController {
       ? { key: 'cheques', level: 'info', title: 'شيكات مستحقة لم تُحصَّل أو تُصرف', detail: `${ch.n} شيك بقيمة ${n3(ch.t)} استحقت حتى نهاية الشهر وما زالت معلّقة`, link: '/cheques' }
       : { key: 'cheques', level: 'ok', title: 'دفتر الشيكات', detail: 'لا شيكات مستحقة معلّقة' });
 
+    const pr = await q1<any>(
+      `SELECT (SELECT count(*)::int FROM employees WHERE is_active) AS employees,
+              (SELECT status FROM payrolls WHERE period = $1::date) AS status`,
+      [from],
+    );
+    if (pr.employees > 0) {
+      out.push(pr.status && pr.status !== 'draft'
+        ? { key: 'payroll', level: 'ok', title: 'رواتب الشهر', detail: pr.status === 'paid' ? 'مرحّلة ومدفوعة' : 'مرحّلة (لم تُدفع بعد)' }
+        : { key: 'payroll', level: 'warn', title: 'رواتب الشهر لم تُرحَّل', detail: pr.status ? 'المسيّر مسودة؛ رحّله قبل الإقفال حتى تدخل الرواتب في مصاريف الشهر' : 'لم يُعدّ مسيّر رواتب لهذا الشهر', link: '/payroll' });
+    }
+
     return out;
   }
 

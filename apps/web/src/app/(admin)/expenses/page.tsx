@@ -19,7 +19,7 @@ function NewExpense({ categories, onClose, onDone }: { categories: Category[]; o
   const vans = (whs.data ?? []).filter((w) => w.type === 'van' && w.is_active);
   const [f, setF] = useState({
     accountId: '', amount: '', taxAmount: '', from: 'money' as 'money' | 'rep', moneyAccountId: '', repId: '', warehouseId: '',
-    payee: '', reference: '', notes: '', date: todayISO(), attachmentUrl: '',
+    payee: '', reference: '', notes: '', date: todayISO(), attachmentUrl: '', odometer: '',
   });
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -40,7 +40,7 @@ function NewExpense({ categories, onClose, onDone }: { categories: Category[]; o
         accountId: f.accountId, amount: f.amount, taxAmount: f.taxAmount || undefined,
         moneyAccountId: f.from === 'money' ? f.moneyAccountId : undefined, repId: f.from === 'rep' ? f.repId : undefined,
         warehouseId: f.warehouseId || null, payee: f.payee || null, reference: f.reference || null, notes: f.notes || null,
-        attachmentUrl: f.attachmentUrl || null, date: f.date === todayISO() ? undefined : new Date(`${f.date}T09:00:00`).toISOString(),
+        attachmentUrl: f.attachmentUrl || null, odometer: f.warehouseId && f.odometer ? Number(f.odometer) : null, date: f.date === todayISO() ? undefined : new Date(`${f.date}T09:00:00`).toISOString(),
       });
       toast.success(`تم تسجيل المصروف ${r.number}`);
       onDone();
@@ -83,6 +83,7 @@ function NewExpense({ categories, onClose, onDone }: { categories: Category[]; o
             {vans.map((w) => <option key={w.id} value={w.id}>{w.name}{w.vehicle_plate ? ` (${w.vehicle_plate})` : ''}</option>)}
           </select>
         </Field>
+        {f.warehouseId && <Field label="قراءة العدّاد (كم)" hint="لحساب الكيلومترات وتكلفة الكيلو"><input className="input" dir="ltr" inputMode="numeric" value={f.odometer} onChange={set('odometer')} /></Field>}
         <Field label="المدفوع له"><input className="input" value={f.payee} onChange={set('payee')} placeholder="مثلاً: محطة المناصير" /></Field>
         <Field label="رقم الفاتورة / الإيصال"><input className="input" dir="ltr" value={f.reference} onChange={set('reference')} /></Field>
         <Field label="صورة الفاتورة">

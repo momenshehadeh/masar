@@ -53,6 +53,14 @@ const NAV: Group[] = [
     ],
   },
   {
+    label: 'السيارات والموظفون',
+    items: [
+      { href: '/vehicles', label: 'السيارات', icon: 'truck', perm: 'vehicles' },
+      { href: '/employees', label: 'الموظفون والسلف', icon: 'users', perm: 'payroll' },
+      { href: '/payroll', label: 'الرواتب', icon: 'cash', perm: 'payroll' },
+    ],
+  },
+  {
     label: 'التقارير',
     items: [
       { href: '/reports/products', label: 'ربحية الأصناف', icon: 'chart', perm: 'reports' },
