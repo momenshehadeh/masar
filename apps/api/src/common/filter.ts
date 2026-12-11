@@ -22,6 +22,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (pg === '23514') return res.status(400).json({ code: 'CONSTRAINT', message: 'القيمة تخالف قواعد البيانات', details: e.constraint });
     if (pg === '22P02') return res.status(400).json({ code: 'VALIDATION', message: 'قيمة غير صالحة' });
     if (msg.startsWith('IMMUTABLE')) return res.status(409).json({ code: 'IMMUTABLE', message: 'لا يمكن تعديل أو حذف مستند معتمد؛ استخدم إشعاراً دائناً أو مديناً' });
+    if (msg.startsWith('PERIOD_CLOSED')) return res.status(409).json({ code: 'PERIOD_CLOSED', message: 'هذا التاريخ داخل شهر مقفل؛ لا يمكن تسجيل حركات فيه' });
     if (msg.startsWith('JOURNAL_UNBALANCED')) {
       this.log.error(msg);
       return res.status(500).json({ code: 'JOURNAL_UNBALANCED', message: 'قيد غير متوازن — تم إلغاء العملية' });

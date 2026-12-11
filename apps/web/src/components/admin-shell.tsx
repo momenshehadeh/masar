@@ -71,6 +71,7 @@ const NAV: Group[] = [
       { href: '/accounting/income-statement', label: 'قائمة الدخل', icon: 'chart', perm: 'accounting' },
       { href: '/accounting/balance-sheet', label: 'الميزانية العمومية', icon: 'book', perm: 'accounting' },
       { href: '/accounting/tax', label: 'تقرير الضريبة', icon: 'invoice', perm: 'accounting' },
+      { href: '/accounting/closing', label: 'الإقفال الشهري', icon: 'lock', perm: 'accounting' },
     ],
   },
 ];

@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AuthGuard, TenantTransactionInterceptor } from './common/auth';
 import { AllExceptionsFilter } from './common/filter';
 import { AccountingController } from './modules/accounting/accounting.controller';
+import { ClosingController } from './modules/accounting/closing';
 import { PostingService } from './modules/accounting/posting.service';
 import { AssistantController } from './modules/assistant/assistant.controller';
 import { AssistantService } from './modules/assistant/assistant.service';
@@ -33,7 +34,7 @@ import { HealthController } from './health.controller';
   controllers: [
     HealthController, AuthController, UsersController, CatalogController, CustomersController, StockController, SalesController,
     RepController, AccountingController, ReportsController, EInvoiceController, EInvoiceCronController, UploadsController, AssistantController,
-    PurchasesController, FinanceController,
+    PurchasesController, FinanceController, ClosingController,
   ],
   providers: [
     PostingService, StockService, StockDocsService, InvoicesService, ReturnsService, PaymentsService, EInvoiceService, AssistantService, PurchasesService, FinanceService,
