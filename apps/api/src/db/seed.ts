@@ -84,8 +84,13 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 async function main() {
   // SEED_DEMO=false يمنع البيانات التجريبية دائماً (البناء على Vercel لا يضبط NODE_ENV)
-  if (process.env.SEED_DEMO === 'false') return;
-  if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO !== 'true') return;
+  // القيمة تُقرأ بتسامح (فراغات أو أحرف كبيرة من لوحة الاستضافة)، وسبب التخطي يُكتب في سجل البناء
+  const seedFlag = (process.env.SEED_DEMO ?? '').trim().replace(/^["']|["']$/g, '').toLowerCase();
+  if (seedFlag === 'false') { console.log('SEED_DEMO=false: لا بيانات تجريبية'); return; }
+  if (process.env.NODE_ENV === 'production' && seedFlag !== 'true') {
+    console.log(`تخطي البيانات التجريبية: SEED_DEMO=${JSON.stringify(process.env.SEED_DEMO ?? null)}`);
+    return;
+  }
   const owner = new Pool({ connectionString: config.ownerDatabaseUrl, max: 1 });
   const exists = (await owner.query(`SELECT id FROM tenants WHERE code = 'demo'`)).rows[0];
   await owner.end();
