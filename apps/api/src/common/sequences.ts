@@ -15,6 +15,8 @@ export const SEQ = {
   damage_writeoff: { key: 'damage_writeoff', prefix: 'DMG-' },
   purchase_return: { key: 'purchase_return', prefix: 'PRT-' },
   supplierPayment: { key: 'supplier_payment', prefix: 'PAY-' },
+  expense: { key: 'expense', prefix: 'EXP-' },
+  moneyTransfer: { key: 'money_transfer', prefix: 'TRN-' },
 } as const;
 
 export type SeqDef = (typeof SEQ)[keyof typeof SEQ];

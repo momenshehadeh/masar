@@ -7,6 +7,7 @@ import { D, Decimal, s3 } from '../../common/money';
 import { nextNumber, SEQ } from '../../common/sequences';
 import { zDate, zNonNeg, zPos, zUuid } from '../../common/zod';
 import { PostingService } from '../accounting/posting.service';
+import { moneyAccount, registerCheque } from '../finance/finance.service';
 import { lockSupplier } from '../stock/stock-docs.service';
 
 export const supplierSchema = z.object({
@@ -32,6 +33,8 @@ export const supplierPaymentSchema = z.object({
   chequeDueDate: zDate.nullable().optional(),
   bankName: z.string().nullable().optional(),
   reference: z.string().nullable().optional(),
+  /** الصندوق أو البنك الذي خرج منه المبلغ (للنقد والحوالة) */
+  moneyAccountId: zUuid.nullable().optional(),
   notes: z.string().max(500).nullable().optional(),
   paidAt: z.string().datetime().optional(),
 });
@@ -214,19 +217,27 @@ export class PurchasesService {
   async pay(input: z.infer<typeof supplierPaymentSchema>) {
     const supplier = await lockSupplier(input.supplierId);
     if (input.method === 'cheque' && (!input.chequeNo || !input.chequeDueDate)) throw new AppError('CHEQUE_DETAILS', 'رقم الشيك وتاريخ الاستحقاق مطلوبان');
+    const money = input.method !== 'cheque' && input.moneyAccountId
+      ? await moneyAccount(input.moneyAccountId, input.method === 'transfer' ? ['bank'] : ['cash', 'bank']) : null;
     const number = await nextNumber(SEQ.supplierPayment);
     const p = await q1<{ id: string }>(
-      `INSERT INTO supplier_payments(tenant_id, number, supplier_id, method, amount, cheque_no, cheque_due_date, bank_name, reference, notes, paid_at, created_by)
-       VALUES (app_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10::timestamptz, now()), $11) RETURNING id`,
+      `INSERT INTO supplier_payments(tenant_id, number, supplier_id, method, amount, cheque_no, cheque_due_date, bank_name, reference, notes, paid_at, created_by, money_account_id)
+       VALUES (app_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10::timestamptz, now()), $11, $12) RETURNING id`,
       [number, supplier.id, input.method, s3(input.amount), input.chequeNo ?? null, input.chequeDueDate ?? null, input.bankName ?? null,
-        input.reference ?? null, input.notes ?? null, input.paidAt ?? null, ctx().userId],
+        input.reference ?? null, input.notes ?? null, input.paidAt ?? null, ctx().userId, money?.id ?? null],
     );
+    if (input.method === 'cheque') {
+      await registerCheque({
+        direction: 'out', sourceType: 'supplier_payment', sourceId: p!.id, sourceNumber: number, chequeNo: input.chequeNo!, bankName: input.bankName,
+        dueDate: input.chequeDueDate!, amount: s3(input.amount), supplierId: supplier.id, at: input.paidAt,
+      });
+    }
     await this.posting.post({
       date: input.paidAt, description: `سند صرف ${number} للمورد ${supplier.name} (${METHOD_LABEL[input.method]}${input.chequeNo ? ` رقم ${input.chequeNo}` : ''})`,
       sourceType: 'supplier_payment', sourceId: p!.id,
       lines: [
         { account: 'AP', debit: input.amount, supplierId: supplier.id, memo: supplier.name },
-        { account: METHOD_ACCOUNT[input.method], credit: input.amount, memo: supplier.name },
+        { account: money ? { id: money.account_id } : METHOD_ACCOUNT[input.method], credit: input.amount, memo: supplier.name },
       ],
     });
     await audit('create', 'supplier_payment', p!.id, { number, amount: input.amount });

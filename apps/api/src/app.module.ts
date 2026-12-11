@@ -12,6 +12,8 @@ import { CustomersController } from './modules/customers/customers.controller';
 import { EInvoiceController } from './modules/einvoice/einvoice.controller';
 import { EInvoiceCronController } from './modules/einvoice/einvoice-cron.controller';
 import { EInvoiceService } from './modules/einvoice/einvoice.service';
+import { FinanceController } from './modules/finance/finance.controller';
+import { FinanceService } from './modules/finance/finance.service';
 import { PurchasesController } from './modules/purchases/purchases.controller';
 import { PurchasesService } from './modules/purchases/purchases.service';
 import { RepController } from './modules/rep/rep.controller';
@@ -31,10 +33,10 @@ import { HealthController } from './health.controller';
   controllers: [
     HealthController, AuthController, UsersController, CatalogController, CustomersController, StockController, SalesController,
     RepController, AccountingController, ReportsController, EInvoiceController, EInvoiceCronController, UploadsController, AssistantController,
-    PurchasesController,
+    PurchasesController, FinanceController,
   ],
   providers: [
-    PostingService, StockService, StockDocsService, InvoicesService, ReturnsService, PaymentsService, EInvoiceService, AssistantService, PurchasesService,
+    PostingService, StockService, StockDocsService, InvoicesService, ReturnsService, PaymentsService, EInvoiceService, AssistantService, PurchasesService, FinanceService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_INTERCEPTOR, useClass: TenantTransactionInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

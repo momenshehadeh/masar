@@ -3,7 +3,7 @@ import { Pool } from 'pg';
 import { config } from '../../config';
 import { q, q1, withTenant } from '../../common/db';
 import { Feature, isFeature } from '../../common/features';
-import { DEFAULT_ACCOUNTS } from '../accounting/chart';
+import { DEFAULT_ACCOUNTS, EXPENSE_ACCOUNTS } from '../accounting/chart';
 
 export interface NewTenant {
   code: string;
@@ -33,6 +33,13 @@ export async function createTenant(t: NewTenant, ownerUrl = config.ownerDatabase
       for (const a of DEFAULT_ACCOUNTS) {
         await q(`INSERT INTO accounts(tenant_id, code, name, type, system_key) VALUES (app_tenant_id(), $1, $2, $3, $4)`, [a.code, a.name, a.type, a.key]);
       }
+      for (const a of EXPENSE_ACCOUNTS) {
+        await q(`INSERT INTO accounts(tenant_id, code, name, type) VALUES (app_tenant_id(), $1, $2, 'expense')`, [a.code, a.name]);
+      }
+      await q(`INSERT INTO money_accounts(tenant_id, kind, name, account_id)
+               SELECT app_tenant_id(), CASE system_key WHEN 'CASH_MAIN' THEN 'cash' ELSE 'bank' END,
+                      CASE system_key WHEN 'CASH_MAIN' THEN 'الصندوق الرئيسي' ELSE 'البنك' END, id
+                 FROM accounts WHERE system_key IN ('CASH_MAIN', 'BANK')`);
       // النسب قابلة للتعديل من الإعدادات — راجعها مع محاسبك قبل التشغيل
       await q(`INSERT INTO tax_categories(tenant_id, code, name, kind, rate) VALUES
                  (app_tenant_id(), 'GST16', 'ضريبة مبيعات عامة 16%', 'standard', 16),

@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Combobox } from './combobox';
+import { MoneySelect } from './finance';
 import { useToast } from './toast';
 import { Button, Field, Modal, Money } from './ui';
 import { errMsg, patch, post } from '@/lib/api';
@@ -70,7 +71,7 @@ export function SupplierModal({ initial, onClose, onDone }: { initial?: Supplier
 export function SupplierPayModal({ supplierId, onClose, onDone }: { supplierId?: string; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const suppliers = useSuppliers();
-  const [f, setF] = useState({ supplierId: supplierId ?? '', amount: '', method: 'transfer', chequeNo: '', chequeDueDate: '', bankName: '', reference: '', notes: '' });
+  const [f, setF] = useState({ supplierId: supplierId ?? '', amount: '', method: 'transfer', chequeNo: '', chequeDueDate: '', bankName: '', reference: '', notes: '', moneyAccountId: '' });
   const [busy, setBusy] = useState(false);
   const sup = suppliers.data?.find((s) => s.id === f.supplierId);
   async function save() {
@@ -78,6 +79,7 @@ export function SupplierPayModal({ supplierId, onClose, onDone }: { supplierId?:
     try {
       const r = await post('/supplier-payments', {
         supplierId: f.supplierId, amount: f.amount, method: f.method, notes: f.notes || null, reference: f.reference || null,
+        moneyAccountId: f.method !== 'cheque' && f.moneyAccountId ? f.moneyAccountId : null,
         chequeNo: f.method === 'cheque' ? f.chequeNo : null, chequeDueDate: f.method === 'cheque' ? f.chequeDueDate : null, bankName: f.bankName || null,
       });
       toast.success(`تم تسجيل سند الصرف ${r.number}`);
@@ -101,11 +103,13 @@ export function SupplierPayModal({ supplierId, onClose, onDone }: { supplierId?:
           <Field label="رقم الشيك" required><input className="input" dir="ltr" value={f.chequeNo} onChange={(e) => setF({ ...f, chequeNo: e.target.value })} /></Field>
           <Field label="تاريخ الاستحقاق" required><input className="input" type="date" value={f.chequeDueDate} onChange={(e) => setF({ ...f, chequeDueDate: e.target.value })} /></Field>
         </>}
-        {f.method !== 'cash' && <Field label="البنك"><input className="input" value={f.bankName} onChange={(e) => setF({ ...f, bankName: e.target.value })} /></Field>}
+        {f.method === 'cheque' && <Field label="البنك"><input className="input" value={f.bankName} onChange={(e) => setF({ ...f, bankName: e.target.value })} /></Field>}
+        {f.method !== 'cheque' && <MoneySelect label={f.method === 'cash' ? 'من الصندوق' : 'من البنك'} kinds={f.method === 'cash' ? ['cash', 'bank'] : ['bank']}
+          value={f.moneyAccountId} onChange={(v) => setF({ ...f, moneyAccountId: v })} />}
         <Field label="المرجع" hint="رقم الحوالة أو إيصال المورد"><input className="input" dir="ltr" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></Field>
         <Field label="ملاحظات" className="sm:col-span-2"><input className="input" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
         <p className="text-xs text-muted sm:col-span-2">
-          النقد يُخصم من الصندوق، والحوالة من البنك، والشيك يُسجَّل في «شيكات آجلة الدفع» حتى صرفه.
+          الشيك يُسجَّل في دفتر الشيكات حتى صرفه من البنك.
         </p>
       </div>
     </Modal>

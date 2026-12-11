@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Combobox } from '@/components/combobox';
+import { MoneySelect } from '@/components/finance';
 import { useToast } from '@/components/toast';
 import { Badge, Button, Card, EmptyState, ErrorBox, Field, Loading, Modal, Money, PageHeader, TableWrap } from '@/components/ui';
 import { errMsg, post, qs } from '@/lib/api';
@@ -16,7 +17,7 @@ import { can } from '@/lib/roles';
 function NewPayment({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const customers = useApi<any[]>(open ? '/customers' : null);
-  const [f, setF] = useState({ customerId: '', amount: '', method: 'cash', chequeNo: '', chequeDueDate: '', bankName: '', notes: '' });
+  const [f, setF] = useState({ customerId: '', amount: '', method: 'cash', chequeNo: '', chequeDueDate: '', bankName: '', notes: '', moneyAccountId: '' });
   const [key] = useState(uuid);
   const [busy, setBusy] = useState(false);
   const cust = customers.data?.find((c) => c.id === f.customerId);
@@ -25,6 +26,7 @@ function NewPayment({ open, onClose, onDone }: { open: boolean; onClose: () => v
     try {
       const r = await post('/payments', {
         clientUuid: key, customerId: f.customerId, amount: f.amount, method: f.method, notes: f.notes || null,
+        moneyAccountId: f.method !== 'cheque' && f.moneyAccountId ? f.moneyAccountId : null,
         chequeNo: f.method === 'cheque' ? f.chequeNo : null, chequeDueDate: f.method === 'cheque' ? f.chequeDueDate : null, bankName: f.bankName || null,
       });
       toast.success(`تم تسجيل سند القبض ${r.number}`);
@@ -48,7 +50,9 @@ function NewPayment({ open, onClose, onDone }: { open: boolean; onClose: () => v
           <Field label="رقم الشيك" required><input className="input" dir="ltr" value={f.chequeNo} onChange={(e) => setF({ ...f, chequeNo: e.target.value })} /></Field>
           <Field label="تاريخ الاستحقاق" required><input className="input" type="date" value={f.chequeDueDate} onChange={(e) => setF({ ...f, chequeDueDate: e.target.value })} /></Field>
         </>}
-        {f.method !== 'cash' && <Field label="البنك"><input className="input" value={f.bankName} onChange={(e) => setF({ ...f, bankName: e.target.value })} /></Field>}
+        {f.method !== 'cheque' && <MoneySelect label={f.method === 'cash' ? 'إلى الصندوق' : 'إلى البنك'} kinds={f.method === 'cash' ? ['cash', 'bank'] : ['bank']}
+          value={f.moneyAccountId} onChange={(v) => setF({ ...f, moneyAccountId: v })} />}
+        {f.method === 'cheque' && <Field label="البنك"><input className="input" value={f.bankName} onChange={(e) => setF({ ...f, bankName: e.target.value })} /></Field>}
         <Field label="ملاحظات" className="sm:col-span-2"><input className="input" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
         <p className="text-xs text-muted sm:col-span-2">يوزَّع المبلغ تلقائياً على الفواتير الآجلة الأقدم استحقاقاً.</p>
       </div>

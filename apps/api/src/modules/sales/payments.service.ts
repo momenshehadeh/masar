@@ -8,6 +8,7 @@ import { nextNumber, SEQ } from '../../common/sequences';
 import { zOccurredAt } from '../../common/offline';
 import { zDate, zNonNeg, zPos, zUuid } from '../../common/zod';
 import { PostingService } from '../accounting/posting.service';
+import { moneyAccount, registerCheque } from '../finance/finance.service';
 import { lockCustomer } from './common';
 
 export const paymentSchema = z.object({
@@ -20,6 +21,8 @@ export const paymentSchema = z.object({
   bankName: z.string().nullable().optional(),
   notes: z.string().max(500).nullable().optional(),
   allocations: z.array(z.object({ invoiceId: zUuid, amount: zPos })).optional(),
+  /** الصندوق أو البنك المستلم (للإدارة فقط؛ المندوب يبقى الكاش معه) */
+  moneyAccountId: zUuid.nullable().optional(),
   occurredAt: zOccurredAt,
 });
 
@@ -73,17 +76,26 @@ export class PaymentsService {
       }
     }
 
+    const money = !isRep && input.method !== 'cheque' && input.moneyAccountId
+      ? await moneyAccount(input.moneyAccountId, input.method === 'transfer' ? ['bank'] : ['cash', 'bank']) : null;
     const number = await nextNumber(SEQ.payment);
     const p = await q1<{ id: string }>(
-      `INSERT INTO payments(tenant_id, number, client_uuid, customer_id, rep_id, method, amount, cheque_no, cheque_due_date, bank_name, notes, received_at)
-       VALUES (app_tenant_id(), $1,$2,$3,$4,$5,$6,$7,$8,$9,$10, coalesce($11::timestamptz, now())) RETURNING id`,
+      `INSERT INTO payments(tenant_id, number, client_uuid, customer_id, rep_id, method, amount, cheque_no, cheque_due_date, bank_name, notes, received_at, money_account_id)
+       VALUES (app_tenant_id(), $1,$2,$3,$4,$5,$6,$7,$8,$9,$10, coalesce($11::timestamptz, now()), $12) RETURNING id`,
       [number, input.clientUuid, customer.id, c.userId, input.method, s3(amount), input.chequeNo ?? null, input.chequeDueDate ?? null,
-        input.bankName ?? null, input.notes ?? null, opts.receivedAt ?? null],
+        input.bankName ?? null, input.notes ?? null, opts.receivedAt ?? null, money?.id ?? null],
     );
     for (const a of allocations) {
       await q(`INSERT INTO payment_allocations(tenant_id, payment_id, invoice_id, amount) VALUES (app_tenant_id(), $1, $2, $3)`, [p!.id, a.invoiceId, s3(a.amount)]);
     }
-    const debit = input.method === 'cheque' ? 'CHEQUES' : input.method === 'transfer' ? 'BANK' : isRep ? 'CASH_REPS' : 'CASH_MAIN';
+    const debitKey = input.method === 'cheque' ? 'CHEQUES' : input.method === 'transfer' ? 'BANK' : isRep ? 'CASH_REPS' : 'CASH_MAIN';
+    const debit = money ? { id: money.account_id } : debitKey;
+    if (input.method === 'cheque') {
+      await registerCheque({
+        direction: 'in', sourceType: 'payment', sourceId: p!.id, sourceNumber: number, chequeNo: input.chequeNo!, bankName: input.bankName,
+        dueDate: input.chequeDueDate!, amount: s3(amount), customerId: customer.id, at: opts.receivedAt,
+      });
+    }
     await this.posting.post({
       date: opts.receivedAt, description: `سند قبض ${number} — ${customer.name}`, sourceType: 'payment', sourceId: p!.id,
       lines: [

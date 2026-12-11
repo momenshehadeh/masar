@@ -45,6 +45,14 @@ const NAV: Group[] = [
     ],
   },
   {
+    label: 'المالية',
+    items: [
+      { href: '/expenses', label: 'المصاريف', icon: 'invoice', perm: 'finance' },
+      { href: '/cheques', label: 'دفتر الشيكات', icon: 'book', perm: 'finance' },
+      { href: '/money', label: 'الصناديق والبنوك', icon: 'cash', perm: 'finance' },
+    ],
+  },
+  {
     label: 'التقارير',
     items: [
       { href: '/reports/products', label: 'ربحية الأصناف', icon: 'chart', perm: 'reports' },

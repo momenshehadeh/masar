@@ -34,7 +34,8 @@ export const STOCK_DOC_TYPE: Record<string, string> = {
 export const ACCOUNT_TYPE: Record<string, string> = { asset: 'أصول', liability: 'خصوم', equity: 'حقوق ملكية', revenue: 'إيرادات', expense: 'مصاريف' };
 export const SOURCE_TYPE: Record<string, string> = {
   invoice: 'فاتورة مبيعات', return: 'مرتجع', damage: 'تالف', payment: 'سند قبض', settlement: 'تسوية نقدية', receipt: 'فاتورة شراء', purchase_return: 'مرتجع مشتريات',
-  supplier_payment: 'سند صرف', supplier_opening: 'رصيد افتتاحي',
+  supplier_payment: 'سند صرف', supplier_opening: 'رصيد افتتاحي', expense: 'مصروف', expense_void: 'إلغاء مصروف',
+  money_transfer: 'تحويل بين حسابات', cheque_clear: 'تحصيل/صرف شيك', cheque_bounce: 'ارتداد شيك',
   adjustment: 'تسوية جرد', damage_writeoff: 'إتلاف', manual: 'قيد يدوي', load: 'تحميل', unload: 'تفريغ', transfer: 'تحويل',
 };
 export const TAX_KIND: Record<string, string> = { standard: 'عامة', reduced: 'مخفّضة', zero: 'نسبة صفر', exempt: 'معفى' };

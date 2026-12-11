@@ -22,4 +22,16 @@ export const DEFAULT_ACCOUNTS = [
   { code: '5301', name: 'مصاريف تشغيلية', type: 'expense', key: 'OPEX' },
 ] as const;
 
+/** حسابات مصاريف جاهزة بدون مفتاح نظامي: تظهر كتصنيفات في شاشة المصاريف، والمحاسب يضيف غيرها */
+export const EXPENSE_ACCOUNTS = [
+  { code: '5302', name: 'رواتب وأجور' },
+  { code: '5303', name: 'وقود ومحروقات' },
+  { code: '5304', name: 'صيانة السيارات' },
+  { code: '5305', name: 'إيجارات' },
+  { code: '5306', name: 'كهرباء ومياه واتصالات' },
+  { code: '5307', name: 'رسوم ورخص حكومية' },
+  { code: '5308', name: 'عمولات ومصاريف بنكية' },
+  { code: '5309', name: 'ضيافة ونثريات' },
+] as const;
+
 export type AccountKey = (typeof DEFAULT_ACCOUNTS)[number]['key'];
