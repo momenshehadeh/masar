@@ -45,6 +45,7 @@ export const config = {
     fallbackModel: process.env.AI_FALLBACK_MODEL || 'anthropic.claude-opus-4-8',
     hourlyLimit: Number(process.env.AI_HOURLY_LIMIT ?? 30),
   },
-  corsOrigin: (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
-    .split(',').map((o) => o.trim()).filter(Boolean).map((o) => (/^https?:\/\//.test(o) ? o : `https://${o}`)).join(','),
+  // تطبيق المندوب المثبّت (أندرويد https://localhost، آيفون capacitor://localhost) مسموح دائماً
+  corsOrigin: [...new Set([...(process.env.CORS_ORIGIN ?? 'http://localhost:3000').split(','), 'https://localhost', 'capacitor://localhost']
+    .map((o) => o.trim()).filter(Boolean).map((o) => (/^[a-z][a-z0-9+.-]*:\/\//i.test(o) ? o : `https://${o}`)))].join(','),
 };
