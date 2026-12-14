@@ -63,7 +63,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setSession(s ?? null);
       setBundle(s && b ? b : null);
       setAllDocs(docs);
-      setLastServer(last ?? (isNative() ? '' : location.origin));
+      setLastServer(last ?? (isNative() ? (import.meta.env.VITE_DEFAULT_SERVER ?? '') : location.origin));
       setSync((x) => ({ ...x, lastOkAt: lastOk ?? null }));
       setReady(true);
     })();

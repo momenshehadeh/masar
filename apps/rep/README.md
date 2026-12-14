@@ -38,6 +38,17 @@ cd android && ./gradlew assembleRelease
 
 الناتج: `android/app/build/outputs/apk/release/app-release.apk`.
 
+**على ويندوز (جهاز المشروع):** JDK 21 من مايكروسوفت (`winget install Microsoft.OpenJDK.21`). المسار العربي ومجلد TEMP الطويل يكسران Gradle، فالبناء يتم من PowerShell عبر حرف قرص قصير ومجلد مؤقت قصير:
+
+```powershell
+subst M: "C:\Users\momen_vqfmm2e\Downloads\مسار\masar"
+$env:TEMP='C:\Users\momen_vqfmm2e\gt'; $env:TMP=$env:TEMP
+$env:JAVA_TOOL_OPTIONS='-Djdk.net.unixdomain.tmpdir=C:\Users\momen_vqfmm2e\gt -Djava.io.tmpdir=C:\Users\momen_vqfmm2e\gt'
+cd M:\apps\rep\android; .\gradlew.bat assembleRelease
+```
+
+بعد البناء انسخ الملف إلى `apps/web/public/downloads/masar-rep.apk`: المندوب ينزّله من `https://<الموقع>/downloads/masar-rep.apk`. التطبيق المثبّت يعبّي عنوان الخادم من `VITE_DEFAULT_SERVER` في `.env.production`.
+
 ### مفتاح التوقيع (مهم)
 
 البناء يقرأ `android/keystore.properties` و`android/masar-release.jks`. **الملفان سرّيان ولا يُرفعان على GitHub.** احتفظ بنسخة منهما في مكان آمن: كل تحديث للتطبيق لازم يُوقّع بنفس المفتاح، وإلا يرفض الموبايل تثبيته فوق النسخة القديمة.
