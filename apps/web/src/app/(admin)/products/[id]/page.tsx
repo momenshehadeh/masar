@@ -26,7 +26,7 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     if (!p) return;
-    setF({ name: p.name, barcode: p.barcode ?? '', category: p.category ?? '', taxCategoryId: p.tax_category_id, isActive: p.is_active });
+    setF({ name: p.name, barcode: p.barcode ?? '', sapCode: p.sap_code ?? '', category: p.category ?? '', taxCategoryId: p.tax_category_id, isActive: p.is_active });
     setPrices(Object.fromEntries(p.prices.map((x: any) => [`${x.price_list_id}|${x.unit_id}`, x.price])));
   }, [p]);
 
@@ -48,6 +48,7 @@ export default function ProductDetailPage() {
         <Card title="البيانات الأساسية" bodyClass="grid gap-4 p-4 sm:grid-cols-2">
           <Field label="اسم الصنف"><input className="input" disabled={!canEdit} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
           <Field label="الباركود"><input className="input" dir="ltr" disabled={!canEdit} value={f.barcode} onChange={(e) => setF({ ...f, barcode: e.target.value })} /></Field>
+          <Field label="رمز SAP"><input className="input" dir="ltr" disabled={!canEdit} value={f.sapCode} onChange={(e) => setF({ ...f, sapCode: e.target.value })} /></Field>
           <Field label="الفئة"><input className="input" disabled={!canEdit} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} /></Field>
           <Field label="الفئة الضريبية" hint="تغيير الضريبة يؤثر على الفواتير الجديدة فقط">
             <select className="input" disabled={!canEdit} value={f.taxCategoryId} onChange={(e) => setF({ ...f, taxCategoryId: e.target.value })}>
@@ -59,7 +60,7 @@ export default function ProductDetailPage() {
           </label>
           {canEdit && (
             <div className="sm:col-span-2">
-              <Button loading={busy === 'basic'} icon="check" onClick={() => run('basic', () => patch(`/products/${id}`, { ...f, barcode: f.barcode || null, category: f.category || null }), 'تم حفظ الصنف')}>حفظ</Button>
+              <Button loading={busy === 'basic'} icon="check" onClick={() => run('basic', () => patch(`/products/${id}`, { ...f, barcode: f.barcode || null, sapCode: f.sapCode.trim() || null, category: f.category || null }), 'تم حفظ الصنف')}>حفظ</Button>
             </div>
           )}
         </Card>

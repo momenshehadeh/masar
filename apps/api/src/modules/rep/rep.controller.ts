@@ -72,7 +72,7 @@ export class RepController {
       `WITH van AS (SELECT id FROM warehouses WHERE rep_id = $1 AND type = 'van'),
             stock AS (SELECT product_id, sum(qty) AS qty FROM stock_balances WHERE warehouse_id = (SELECT id FROM van) GROUP BY product_id),
             lists AS (SELECT id, 1 AS pri FROM price_lists WHERE id = $2 UNION ALL SELECT id, 2 FROM price_lists WHERE is_default)
-       SELECT p.id, p.sku, p.barcode, p.name, p.category, p.base_unit, tc.rate AS tax_rate, coalesce(s.qty, 0) AS van_qty,
+       SELECT p.id, p.sku, p.barcode, p.sap_code, p.name, p.category, p.base_unit, tc.rate AS tax_rate, coalesce(s.qty, 0) AS van_qty,
               (SELECT json_agg(json_build_object(
                   'unitId', u.id, 'name', u.name, 'factor', u.factor::text, 'isBase', u.is_base,
                   'price', (SELECT price FROM (
@@ -115,7 +115,7 @@ export class RepController {
       [repId],
     );
     const products = await q(
-      `SELECT p.id, p.sku, p.barcode, p.name, p.category, p.base_unit, tc.rate AS tax_rate,
+      `SELECT p.id, p.sku, p.barcode, p.sap_code, p.name, p.category, p.base_unit, tc.rate AS tax_rate,
               coalesce((SELECT sum(qty) FROM stock_balances sb WHERE sb.warehouse_id = $1 AND sb.product_id = p.id), 0) AS van_qty,
               (SELECT json_agg(json_build_object('unitId', u.id, 'name', u.name, 'factor', u.factor::text, 'isBase', u.is_base, 'barcode', u.barcode)
                        ORDER BY u.factor) FROM product_units u WHERE u.product_id = p.id) AS units

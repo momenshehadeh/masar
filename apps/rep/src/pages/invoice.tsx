@@ -103,7 +103,7 @@ export function InvoicePage({ id, mode = 'invoice', fromOrder }: { id: string; m
 
   const filtered = useMemo(() => {
     const t = search.trim().toLowerCase();
-    return catalog.filter((p) => !t || p.name.toLowerCase().includes(t) || p.sku.toLowerCase().includes(t) || p.barcode === t || p.units.some((u) => u.barcode === t));
+    return catalog.filter((p) => !t || p.name.toLowerCase().includes(t) || p.sku.toLowerCase().includes(t) || !!p.sap_code?.toLowerCase().includes(t) || p.barcode === t || p.units.some((u) => u.barcode === t));
   }, [catalog, search]);
 
   if (!cu || !bundle) return <EmptyState title="العميل غير موجود" icon="users" />;

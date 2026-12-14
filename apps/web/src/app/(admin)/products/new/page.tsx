@@ -12,7 +12,7 @@ export default function NewProductPage() {
   const toast = useToast();
   const tax = useTaxCategories();
   const lists = usePriceLists();
-  const [f, setF] = useState({ sku: '', barcode: '', name: '', category: '', baseUnit: 'حبة', taxCategoryId: '', trackBatches: false });
+  const [f, setF] = useState({ sku: '', sapCode: '', barcode: '', name: '', category: '', baseUnit: 'حبة', taxCategoryId: '', trackBatches: false });
   const [units, setUnits] = useState<Array<{ name: string; factor: string }>>([{ name: 'كرتونة', factor: '24' }]);
   const [prices, setPrices] = useState<Record<string, string>>({}); // `${listId}|${unitName}` → price
   const [busy, setBusy] = useState(false);
@@ -31,7 +31,7 @@ export default function NewProductPage() {
     setBusy(true);
     try {
       const body = {
-        ...f, barcode: f.barcode || null, category: f.category || null,
+        ...f, barcode: f.barcode || null, sapCode: f.sapCode.trim() || null, category: f.category || null,
         units: units.filter((u) => u.name.trim()).map((u) => ({ name: u.name.trim(), factor: u.factor })),
         prices: Object.entries(prices).filter(([, v]) => v !== '').map(([k, price]) => {
           const [priceListId, unitName] = k.split('|');
@@ -56,6 +56,7 @@ export default function NewProductPage() {
           <Field label="رمز الصنف (SKU)" required><input className="input" dir="ltr" value={f.sku} onChange={set('sku')} required /></Field>
           <Field label="اسم الصنف" required><input className="input" value={f.name} onChange={set('name')} required /></Field>
           <Field label="الباركود"><input className="input" dir="ltr" value={f.barcode} onChange={set('barcode')} /></Field>
+          <Field label="رمز SAP" hint="رمز الصنف بنظام SAP الخاص بالشركة (اختياري)"><input className="input" dir="ltr" value={f.sapCode} onChange={set('sapCode')} /></Field>
           <Field label="الفئة"><input className="input" value={f.category} onChange={set('category')} placeholder="سناكات، مشروبات…" /></Field>
           <Field label="الوحدة الأساسية" required hint="أصغر وحدة بيع — تُحسب بها الكميات والتكلفة"><input className="input" value={f.baseUnit} onChange={set('baseUnit')} required /></Field>
           <Field label="الفئة الضريبية" required>

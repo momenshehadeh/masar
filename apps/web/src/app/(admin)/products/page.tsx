@@ -24,7 +24,7 @@ export default function ProductsPage() {
       <PageHeader title="الأصناف" subtitle={data ? `${data.length} صنف` : undefined}
         actions={can(user?.role, 'productsEdit') && <LinkButton href="/products/new" variant="primary" icon="plus">صنف جديد</LinkButton>} />
       <Card className="mb-4" bodyClass="grid gap-3 p-3 sm:grid-cols-[1fr_12rem]">
-        <SearchInput value={search} onChange={setSearch} placeholder="الاسم أو الرمز أو الباركود" />
+        <SearchInput value={search} onChange={setSearch} placeholder="الاسم أو الرمز أو رمز SAP أو الباركود" />
         <select className="input" value={active} onChange={(e) => setActive(e.target.value)} aria-label="الحالة">
           <option value="true">الفعّالة</option><option value="false">الموقوفة</option><option value="">الكل</option>
         </select>
@@ -42,7 +42,7 @@ export default function ProductsPage() {
                 const price = p.prices?.find((x) => x.priceListId === def?.id && x.unitId === base?.id)?.price;
                 return (
                   <tr key={p.id} className="clickable" onClick={() => router.push(`/products/${p.id}`)}>
-                    <td className="text-muted"><span className="num">{p.sku}</span></td>
+                    <td className="text-muted"><span className="num">{p.sku}</span>{p.sap_code && <div className="num text-xs text-faint">SAP {p.sap_code}</div>}</td>
                     <td><div className="font-medium">{p.name}</div>{p.barcode && <div className="num text-xs text-faint">{p.barcode}</div>}</td>
                     <td className="text-muted">{p.category ?? '—'}</td>
                     <td className="text-xs">

@@ -9,7 +9,7 @@ export interface Session {
 }
 
 export interface Unit { unitId: string; name: string; factor: string; isBase: boolean; barcode: string | null }
-export interface Product { id: string; sku: string; barcode: string | null; name: string; category: string | null; base_unit: string; tax_rate: string; van_qty: string; units: Unit[] | null }
+export interface Product { id: string; sku: string; barcode: string | null; sap_code?: string | null; name: string; category: string | null; base_unit: string; tax_rate: string; van_qty: string; units: Unit[] | null }
 export interface Customer {
   id: string; code: string; name: string; owner_name: string | null; phone: string | null; tax_number: string | null; address: string | null;
   lat: string | null; lng: string | null; price_list_id: string | null; credit_limit: string; payment_terms_days: number; visit_days: number[];

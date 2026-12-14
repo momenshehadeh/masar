@@ -16,6 +16,7 @@ const priceSchema = z.object({ priceListId: zUuid, unitId: zUuid.optional(), uni
 const productSchema = z.object({
   sku: z.string().min(1),
   barcode: z.string().optional().nullable(),
+  sapCode: z.string().trim().max(60).optional().nullable(),
   name: z.string().min(1),
   category: z.string().optional().nullable(),
   baseUnit: z.string().min(1).default('حبة'),
@@ -25,7 +26,7 @@ const productSchema = z.object({
   prices: z.array(priceSchema).default([]),
 });
 const productPatch = z.object({
-  barcode: z.string().nullable().optional(), name: z.string().min(1).optional(), category: z.string().nullable().optional(),
+  barcode: z.string().nullable().optional(), sapCode: z.string().trim().max(60).nullable().optional(), name: z.string().min(1).optional(), category: z.string().nullable().optional(),
   taxCategoryId: zUuid.optional(), isActive: z.boolean().optional(),
 });
 
@@ -87,7 +88,7 @@ export class CatalogController {
   @Get('products')
   products(@Query('search') search?: string, @Query('active') active?: string) {
     return q(
-      `SELECT p.id, p.sku, p.barcode, p.name, p.category, p.base_unit, p.track_batches, p.is_active,
+      `SELECT p.id, p.sku, p.barcode, p.sap_code, p.name, p.category, p.base_unit, p.track_batches, p.is_active,
               tc.id AS tax_category_id, tc.name AS tax_name, tc.rate AS tax_rate, CASE WHEN $3 = 'rep' THEN NULL ELSE pc.avg_cost END AS avg_cost,
               (SELECT json_agg(json_build_object('id', u.id, 'name', u.name, 'factor', u.factor::text, 'isBase', u.is_base, 'barcode', u.barcode) ORDER BY u.factor)
                  FROM product_units u WHERE u.product_id = p.id) AS units,
@@ -97,7 +98,7 @@ export class CatalogController {
                 WHERE sb.product_id = p.id AND w.type <> 'damaged') AS stock_qty
          FROM products p JOIN tax_categories tc ON tc.id = p.tax_category_id
          LEFT JOIN product_costs pc ON pc.product_id = p.id
-        WHERE ($1::text IS NULL OR p.name ILIKE '%' || $1 || '%' OR p.sku ILIKE $1 || '%' OR p.barcode = $1)
+        WHERE ($1::text IS NULL OR p.name ILIKE '%' || $1 || '%' OR p.sku ILIKE $1 || '%' OR p.barcode = $1 OR p.sap_code ILIKE $1 || '%')
           AND ($2::boolean IS NULL OR p.is_active = $2)
         ORDER BY p.category NULLS LAST, p.name`,
       [search || null, active === undefined ? null : active === 'true', ctx().role],
@@ -126,9 +127,9 @@ export class CatalogController {
   @Roles('sales_manager', 'storekeeper')
   async createProduct(@Body(new ZodPipe(productSchema)) b: z.infer<typeof productSchema>) {
     const p = await q1<{ id: string }>(
-      `INSERT INTO products(tenant_id, sku, barcode, name, category, base_unit, tax_category_id, track_batches)
-       VALUES (app_tenant_id(), $1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [b.sku, b.barcode ?? null, b.name, b.category ?? null, b.baseUnit, b.taxCategoryId, b.trackBatches],
+      `INSERT INTO products(tenant_id, sku, barcode, name, category, base_unit, tax_category_id, track_batches, sap_code)
+       VALUES (app_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [b.sku, b.barcode ?? null, b.name, b.category ?? null, b.baseUnit, b.taxCategoryId, b.trackBatches, b.sapCode || null],
     );
     await q(`INSERT INTO product_units(tenant_id, product_id, name, factor, is_base, barcode) VALUES (app_tenant_id(), $1, $2, 1, true, $3)`, [p!.id, b.baseUnit, b.barcode ?? null]);
     for (const u of b.units) {
@@ -145,9 +146,10 @@ export class CatalogController {
   async updateProduct(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(productPatch)) b: z.infer<typeof productPatch>) {
     const r = await q1(
       `UPDATE products SET barcode = CASE WHEN $2::boolean THEN $3 ELSE barcode END, name = coalesce($4, name),
-              category = CASE WHEN $5::boolean THEN $6 ELSE category END, tax_category_id = coalesce($7, tax_category_id), is_active = coalesce($8, is_active)
+              category = CASE WHEN $5::boolean THEN $6 ELSE category END, tax_category_id = coalesce($7, tax_category_id), is_active = coalesce($8, is_active),
+              sap_code = CASE WHEN $9::boolean THEN $10 ELSE sap_code END
         WHERE id = $1 RETURNING id`,
-      [id, b.barcode !== undefined, b.barcode ?? null, b.name ?? null, b.category !== undefined, b.category ?? null, b.taxCategoryId ?? null, b.isActive ?? null],
+      [id, b.barcode !== undefined, b.barcode ?? null, b.name ?? null, b.category !== undefined, b.category ?? null, b.taxCategoryId ?? null, b.isActive ?? null, b.sapCode !== undefined, b.sapCode || null],
     );
     if (!r) throw notFound('الصنف');
     await audit('update', 'product', id, b);

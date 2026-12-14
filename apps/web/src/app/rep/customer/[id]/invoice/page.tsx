@@ -14,7 +14,7 @@ import { useApi } from '@/lib/hooks';
 import { estimateLine, milliToStr, sumEst, toMilli } from '@/lib/money';
 
 interface CatUnit { unitId: string; name: string; factor: string; isBase: boolean; price: string | null }
-interface CatItem { id: string; sku: string; barcode: string | null; name: string; category: string | null; base_unit: string; tax_rate: string; van_qty: string; units: CatUnit[] }
+interface CatItem { id: string; sku: string; barcode: string | null; sap_code?: string | null; name: string; category: string | null; base_unit: string; tax_rate: string; van_qty: string; units: CatUnit[] }
 interface CartLine { unitId: string; qty: string; discountPct: string }
 
 function Stepper({ value, onChange, max }: { value: string; onChange: (v: string) => void; max?: bigint }) {
@@ -69,7 +69,7 @@ export default function RepInvoicePage() {
 
   const filtered = useMemo(() => {
     const t = search.trim().toLowerCase();
-    return (catalog.data ?? []).filter((p) => !t || p.name.toLowerCase().includes(t) || p.sku.toLowerCase().includes(t) || p.barcode === t);
+    return (catalog.data ?? []).filter((p) => !t || p.name.toLowerCase().includes(t) || p.sku.toLowerCase().includes(t) || !!p.sap_code?.toLowerCase().includes(t) || p.barcode === t);
   }, [catalog.data, search]);
 
   const setLine = (pid: string, patch: Partial<CartLine>) => {

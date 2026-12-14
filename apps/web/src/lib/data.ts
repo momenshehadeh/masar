@@ -8,7 +8,7 @@ export interface PriceList { id: string; name: string; is_default: boolean; item
 export interface TaxCategory { id: string; code: string; name: string; kind: string; rate: string }
 export interface Unit { id: string; name: string; factor: string; isBase: boolean; barcode: string | null }
 export interface Product {
-  id: string; sku: string; barcode: string | null; name: string; category: string | null; base_unit: string; track_batches: boolean; is_active: boolean;
+  id: string; sku: string; barcode: string | null; sap_code: string | null; name: string; category: string | null; base_unit: string; track_batches: boolean; is_active: boolean;
   tax_category_id: string; tax_name: string; tax_rate: string; avg_cost: string | null; units: Unit[] | null;
   prices: Array<{ priceListId: string; unitId: string; price: string }> | null; stock_qty: string;
 }

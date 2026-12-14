@@ -121,7 +121,7 @@ const TOOLS = [
   }),
   tool({
     name: 'search_products',
-    description: 'Search products by name, SKU or barcode. Returns units, prices per price list, tax and total stock on hand.',
+    description: 'Search products by name, SKU, SAP code or barcode. Returns units, prices per price list, tax and total stock on hand.',
     input: z.object({ search: z.string().max(100).optional() }),
     roles: STAFF,
     run: (i) => new CatalogController().products(i.search, 'true'),
