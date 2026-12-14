@@ -6,6 +6,10 @@ import type { Bundle, Customer, LocalDoc, Product } from './types';
 export interface OpenOrder {
   key: string; serverId: string | null; localId: string | null; number: string; customerId: string; deliveryDate: string;
   lines: Array<{ productId: string; unitId: string; qty: string }>;
+  /** sending = على الجهاز لم تصل بعد؛ pending_approval = تنتظر موافقة المدير (تجاوز سقف الدين) */
+  status: 'sending' | 'open' | 'pending_approval';
+  estTotal: string;
+  approvalReason: string | null;
 }
 
 export interface View {
@@ -82,11 +86,13 @@ export function derive(b: Bundle, docs: LocalDoc[]): View {
     if (d.status === 'synced' && !counts(d, b) && !serverUuids.has(d.localId)) continue; // تنفذت أو ألغيت على الخادم
     if (serverUuids.has(d.localId)) continue; // موجودة بقائمة الخادم
     openOrders.push({ key: d.localId, serverId: d.server?.id ?? null, localId: d.localId, number: d.server?.number || d.ref, customerId: d.customerId,
-      deliveryDate: d.view.deliveryDate ?? '', lines: d.payload.lines });
+      deliveryDate: d.view.deliveryDate ?? '', lines: d.payload.lines, estTotal: d.view.total ?? '0',
+      status: d.status === 'pending' ? 'sending' : d.server?.status === 'pending_approval' ? 'pending_approval' : 'open', approvalReason: null });
   }
   for (const o of b.orders ?? []) {
     if (usedServer.has(o.id) || usedLocal.has(o.client_uuid)) continue;
-    openOrders.push({ key: o.id, serverId: o.id, localId: null, number: o.number, customerId: o.customer_id, deliveryDate: o.delivery_date, lines: o.lines });
+    openOrders.push({ key: o.id, serverId: o.id, localId: null, number: o.number, customerId: o.customer_id, deliveryDate: o.delivery_date, lines: o.lines,
+      estTotal: o.est_total, status: o.status === 'pending_approval' ? 'pending_approval' : 'open', approvalReason: o.approval_reason ?? null });
   }
   openOrders.sort((x, y) => x.deliveryDate.localeCompare(y.deliveryDate));
   return { openOrders, customers, byCustomer, products, byProduct, cashOnHand: milliToStr(cash), today: { invoices: todayCount, total: milliToStr(todayTotal) } };

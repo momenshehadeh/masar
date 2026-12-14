@@ -13,6 +13,8 @@ import { ReturnPage } from './pages/return';
 import { SettingsPage } from './pages/settings';
 import { StockPage } from './pages/stock';
 import { TodayPage } from './pages/today';
+import { OrdersPage } from './pages/orders';
+import { isCreditRep } from './lib/types';
 import { match, useRoute } from './lib/router';
 import { useStore } from './lib/store';
 
@@ -22,6 +24,8 @@ const TABS = [
   { href: '/activity', label: 'نشاطي', icon: 'list', on: (p: string) => p.startsWith('/activity') || p.startsWith('/doc/') },
   { href: '/stock', label: 'السيارة', icon: 'truck', on: (p: string) => p.startsWith('/stock') },
 ];
+/** مندوب الذمم: بدل تبويب السيارة، طلبياته */
+const CREDIT_TABS = [...TABS.slice(0, 3), { href: '/orders', label: 'طلبياتي', icon: 'invoice', on: (p: string) => p.startsWith('/orders') }];
 
 function Routes({ path, query }: { path: string; query: URLSearchParams }) {
   let m: Record<string, string> | null;
@@ -29,6 +33,7 @@ function Routes({ path, query }: { path: string; query: URLSearchParams }) {
   if (path === '/customers') return <CustomersPage />;
   if (path === '/stock') return <StockPage />;
   if (path === '/activity') return <ActivityPage />;
+  if (path === '/orders') return <OrdersPage />;
   if (path === '/settings') return <SettingsPage />;
   if ((m = match('/c/:id', path))) return <CustomerPage id={m.id} />;
   if ((m = match('/c/:id/invoice', path))) return <InvoicePage key={`i${query.get('order') ?? ''}`} id={m.id} fromOrder={query.get('order')} />;
@@ -69,7 +74,7 @@ export function App() {
           <span className="rounded-[9px] ring-1 ring-white/40"><Logo size={28} className="block" /></span>
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate text-sm font-bold">{session.user.full_name}</div>
-            <div className="truncate text-[0.7rem] opacity-80">{bundle.van?.name ?? 'بدون سيارة'} · {bundle.company.name}</div>
+            <div className="truncate text-[0.7rem] opacity-80">{isCreditRep(bundle) ? 'مندوب ذمم' : bundle.van?.name ?? 'بدون سيارة'} · {bundle.company.name}</div>
           </div>
           <SyncPill />
           <a href="#/settings" className="rounded-lg p-2 hover:bg-white/10" aria-label="الإعدادات"><Icon name="settings" /></a>
@@ -78,7 +83,7 @@ export function App() {
       <main className="print-area flex-1 px-4 pb-28 pt-4"><Routes path={path} query={query} /></main>
       <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <ul className="mx-auto grid max-w-xl grid-cols-4">
-          {TABS.map((t) => (
+          {(isCreditRep(bundle) ? CREDIT_TABS : TABS).map((t) => (
             <li key={t.href}>
               <a href={`#${t.href}`} aria-current={t.on(path) ? 'page' : undefined}
                 className={cx('flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium', t.on(path) ? 'text-brand-fg' : 'text-muted')}>

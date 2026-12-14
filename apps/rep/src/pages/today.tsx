@@ -6,6 +6,7 @@ import { getPosition, mapsUrl, type Pos } from '@/lib/geo';
 import { DAYS, VISIT_OUTCOME } from '@/lib/labels';
 import { nearestRoute } from '../lib/places';
 import { useStore } from '../lib/store';
+import { isCreditRep } from '../lib/types';
 
 export function TodayPage() {
   const { view, bundle, rejected } = useStore();
@@ -42,6 +43,16 @@ export function TodayPage() {
       )}
 
       <div className="grid grid-cols-2 gap-3">
+        {isCreditRep(bundle) ? (
+        <a href="#/orders" className="card col-span-2 flex items-center gap-3 p-4">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-brand-fg"><Icon name="invoice" size={22} /></span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-semibold">طلبياتي قيد التنفيذ: <Num>{view.openOrders.length}</Num></div>
+            {view.openOrders.some((o) => o.status === 'pending_approval') && <div className="text-xs text-accent"><Num>{view.openOrders.filter((o) => o.status === 'pending_approval').length}</Num> بانتظار موافقة المدير</div>}
+          </div>
+          <span className="text-sm text-brand-fg">عرض ←</span>
+        </a>
+        ) : (
         <a href="#/stock" className="card col-span-2 flex items-center gap-3 p-4">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-brand-fg"><Icon name="truck" size={22} /></span>
           <div className="min-w-0 flex-1">
@@ -50,6 +61,7 @@ export function TodayPage() {
           </div>
           <span className="text-sm text-brand-fg">المخزون ←</span>
         </a>
+        )}
         <div className="card p-4">
           <div className="text-xs text-muted">النقد معك</div>
           <div className="mt-1 text-lg font-bold"><Money v={view.cashOnHand} cur /></div>

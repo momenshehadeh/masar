@@ -67,17 +67,17 @@ function Users() {
   const { data, error, loading, reload } = useUsers();
   const manage = can(user?.role, 'usersManage');
   const [edit, setEdit] = useState<UserRow | 'new' | null>(null);
-  const [f, setF] = useState({ username: '', fullName: '', phone: '', password: '', role: 'rep' as Role, maxDiscountPct: '0' });
+  const [f, setF] = useState({ username: '', fullName: '', phone: '', password: '', role: 'rep' as Role, maxDiscountPct: '0', repType: 'van' });
   const [busy, setBusy] = useState(false);
   function open(u: UserRow | 'new') {
     setEdit(u);
-    setF(u === 'new' ? { username: '', fullName: '', phone: '', password: '', role: 'rep', maxDiscountPct: '0' }
-      : { username: u.username, fullName: u.full_name, phone: u.phone ?? '', password: '', role: u.role as Role, maxDiscountPct: String(Number(u.max_discount_pct)) });
+    setF(u === 'new' ? { username: '', fullName: '', phone: '', password: '', role: 'rep', maxDiscountPct: '0', repType: 'van' }
+      : { username: u.username, fullName: u.full_name, phone: u.phone ?? '', password: '', role: u.role as Role, maxDiscountPct: String(Number(u.max_discount_pct)), repType: u.rep_type ?? 'van' });
   }
   async function save() {
     setBusy(true);
     try {
-      const base = { fullName: f.fullName, phone: f.phone || null, role: f.role, maxDiscountPct: Number(f.maxDiscountPct || 0) };
+      const base = { fullName: f.fullName, phone: f.phone || null, role: f.role, maxDiscountPct: Number(f.maxDiscountPct || 0), ...(f.role === 'rep' ? { repType: f.repType } : {}) };
       if (edit === 'new') await post('/users', { ...base, username: f.username, password: f.password });
       else if (edit) await patch(`/users/${edit.id}`, { ...base, ...(f.password ? { password: f.password } : {}) });
       toast.success('تم حفظ المستخدم');
@@ -102,7 +102,7 @@ function Users() {
               <tr key={u.id}>
                 <td className="font-medium">{u.full_name}{u.phone && <div className="num text-xs text-muted">{u.phone}</div>}</td>
                 <td><span className="num">{u.username}</span></td>
-                <td><Badge tone={u.role === 'owner' ? 'accent' : u.role === 'rep' ? 'brand' : 'neutral'}>{ROLE_LABEL[u.role as Role]}</Badge></td>
+                <td><Badge tone={u.role === 'owner' ? 'accent' : u.role === 'rep' ? 'brand' : 'neutral'}>{ROLE_LABEL[u.role as Role]}</Badge>{u.role === 'rep' && <div className="mt-1 text-xs text-muted">{u.rep_type === 'credit' ? 'مندوب ذمم (طلبيات آجلة)' : 'كاش فان'}</div>}</td>
                 <td className="n">{Number(u.max_discount_pct) > 0 ? <span className="num">{fmtDecimal(u.max_discount_pct, 2, { trim: true })}%</span> : '—'}</td>
                 <td className="text-muted">{u.van_name ?? '—'}</td>
                 <td>{u.is_active ? <Badge tone="ok" dot>فعّال</Badge> : <Badge dot>موقوف</Badge>}</td>
@@ -127,6 +127,13 @@ function Users() {
               {(Object.keys(ROLE_LABEL) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
             </select>
           </Field>
+          {f.role === 'rep' && (
+            <Field label="نوع المندوب" hint={f.repType === 'credit' ? 'بدون سيارة: بياخذ طلبيات آجلة بتتجهّز من المستودع، وبيحصّل' : 'بيبيع من سيارته كاش أو آجل'}>
+              <select className="input" value={f.repType} onChange={(e) => setF({ ...f, repType: e.target.value })}>
+                <option value="van">كاش فان</option><option value="credit">مندوب ذمم</option>
+              </select>
+            </Field>
+          )}
           <Field label="الهاتف"><input className="input" dir="ltr" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
           <Field label="أقصى خصم مسموح %" hint="للمندوبين عند إصدار الفاتورة"><input className="input" type="number" min={0} max={100} step="0.5" value={f.maxDiscountPct} onChange={(e) => setF({ ...f, maxDiscountPct: e.target.value })} /></Field>
           <Field label={edit === 'new' ? 'كلمة المرور' : 'كلمة مرور جديدة'} required={edit === 'new'} hint={edit === 'new' ? '8 أحرف على الأقل' : 'اتركها فارغة للإبقاء على الحالية'}>

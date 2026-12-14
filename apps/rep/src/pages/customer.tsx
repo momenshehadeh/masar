@@ -6,7 +6,8 @@ import { fmtDate, fmtDateTime, fmtQty } from '@/lib/format';
 import { mapsUrl } from '@/lib/geo';
 import { NO_SALE_REASONS, PAYMENT_TYPE } from '@/lib/labels';
 import { milliToStr, toMilli } from '@/lib/money';
-import { docTitle, DocStatus } from '../components/status';
+import { docTitle, DocStatus, OrderStatus } from '../components/status';
+import { isCreditRep } from '../lib/types';
 import { locate } from '../lib/locate';
 import { useStore } from '../lib/store';
 
@@ -25,6 +26,7 @@ export function CustomerPage({ id }: { id: string }) {
   const c = view?.byCustomer.get(id);
   if (!c || !bundle) return <EmptyState title="العميل غير موجود في بيانات الجهاز" hint="قد يكون نُقل لمندوب آخر — حدّث البيانات عند توفر الإنترنت" icon="users" />;
 
+  const credit = isCreditRep(bundle);
   const limit = toMilli(c.credit_limit);
   const available = limit > 0n ? milliToStr(limit - toMilli(c.balance) > 0n ? limit - toMilli(c.balance) : 0n) : null;
   const mine = docs.filter((d) => d.customerId === id);
@@ -69,6 +71,13 @@ export function CustomerPage({ id }: { id: string }) {
         </div>
       </div>
 
+      {credit ? (
+      <div className="grid grid-cols-2 gap-3">
+        <Action href={`#/c/${id}/order`} icon="invoice" label="طلبية جديدة (آجل)" tone="!bg-brand !text-white !border-transparent col-span-2 !h-20 !flex-row" />
+        <Action href={`#/c/${id}/payment`} icon="cash" label="تحصيل" tone="text-ok" />
+        <Action onClick={() => { setReason(''); setNoSale(true); }} icon="ban" label="لا يوجد طلب" tone="text-muted" />
+      </div>
+      ) : (
       <div className="grid grid-cols-2 gap-3">
         <Action href={`#/c/${id}/invoice`} icon="invoice" label="فاتورة جديدة" tone="!bg-brand !text-white !border-transparent col-span-2 !h-20 !flex-row" />
         <Action href={`#/c/${id}/return?kind=return`} icon="return" label="مرتجع" tone="text-info" />
@@ -77,17 +86,18 @@ export function CustomerPage({ id }: { id: string }) {
         <Action href={`#/c/${id}/order`} icon="list" label="طلبية مسبقة" tone="text-brand-fg" />
         <Action onClick={() => { setReason(''); setNoSale(true); }} icon="ban" label="لا يوجد بيع" tone="text-muted col-span-2 !h-14 !flex-row" />
       </div>
+      )}
 
       {orders.length > 0 && (
-        <Card title="طلبيات مفتوحة" bodyClass="p-0">
+        <Card title={credit ? 'طلبيات قيد التنفيذ' : 'طلبيات مفتوحة'} bodyClass="p-0">
           <ul className="divide-y divide-line">
             {orders.map((o) => (
               <li key={o.key} className="flex items-center justify-between gap-2 p-3 text-sm">
                 <div className="min-w-0">
-                  <div className="font-medium">طلبية <span className="num">{o.number}</span></div>
+                  <div className="flex flex-wrap items-center gap-1.5 font-medium">طلبية <span className="num">{o.number}</span> {credit && <OrderStatus o={o} />}</div>
                   <div className="text-xs text-muted">تسليم <Num>{fmtDate(o.deliveryDate)}</Num> · {o.lines.map((l) => `${bundle.products.find((p) => p.id === l.productId)?.name ?? ''} ${fmtQty(l.qty)}`).join('، ')}</div>
                 </div>
-                <a href={`#/c/${id}/invoice?order=${o.key}`} className="shrink-0 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white">تحويل لفاتورة</a>
+                {credit ? <Money v={o.estTotal} strong /> : <a href={`#/c/${id}/invoice?order=${o.key}`} className="shrink-0 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white">تحويل لفاتورة</a>}
               </li>
             ))}
           </ul>

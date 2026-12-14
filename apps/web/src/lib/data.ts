@@ -1,7 +1,7 @@
 'use client';
 import { useApi } from './hooks';
 
-export interface UserRow { id: string; username: string; full_name: string; role: string; is_active: boolean; van_id: string | null; van_name: string | null; max_discount_pct: string; phone: string | null }
+export interface UserRow { id: string; username: string; full_name: string; role: string; is_active: boolean; van_id: string | null; van_name: string | null; max_discount_pct: string; phone: string | null; rep_type?: string }
 export interface Warehouse { id: string; code: string; name: string; type: 'main' | 'branch' | 'van' | 'damaged'; vehicle_plate: string | null; rep_id: string | null; rep_name: string | null; is_active: boolean }
 export interface Region { id: string; name: string; governorate: string }
 export interface PriceList { id: string; name: string; is_default: boolean; items: string }

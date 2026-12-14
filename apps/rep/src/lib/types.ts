@@ -18,7 +18,7 @@ export interface Customer {
 export interface Bundle {
   serverTime: string;
   fetchedAt: string;          // وقت التحميل على الجهاز
-  me: { id: string; username: string; full_name: string; max_discount_pct: string };
+  me: { id: string; username: string; full_name: string; max_discount_pct: string; rep_type?: 'van' | 'credit' };
   company: { code: string; name: string; tax_number: string | null; commercial_reg: string | null; address: string | null; phone: string | null;
     prices_include_tax: boolean; geofence_m: number; enforce_geofence: boolean; return_auto_approve_limit: string };
   van: { id: string; name: string; vehicle_plate: string | null } | null;
@@ -39,6 +39,7 @@ export interface Bundle {
 
 export interface ServerOrder {
   id: string; number: string; client_uuid: string; customer_id: string; delivery_date: string; est_total: string; notes: string | null; created_at: string;
+  status?: 'open' | 'pending_approval'; fulfill_from?: 'van' | 'warehouse'; approval_reason?: string | null;
   lines: Array<{ productId: string; unitId: string; qty: string }>;
 }
 
@@ -68,3 +69,6 @@ export interface LocalDoc {
     lines?: DocLine[]; deliveryDate?: string; orderRef?: string; gross?: string; discount?: string; net?: string; tax?: string; signature?: string | null; distanceM?: number | null; refundMethod?: string;
   };
 }
+
+/** مندوب الذمم: بلا سيارة، يأخذ طلبيات آجلة تُجهّز من المستودع، ويحصّل */
+export const isCreditRep = (b: Bundle | null | undefined) => b?.me.rep_type === 'credit';

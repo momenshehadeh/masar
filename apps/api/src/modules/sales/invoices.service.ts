@@ -59,8 +59,10 @@ export class InvoicesService {
     // ---- الطلبية المسبقة (إن وُجدت) ----
     let order: { id: string; number: string } | null = null;
     if (input.orderId) {
-      const o = await q1<any>(`SELECT id, number, customer_id, rep_id, status FROM sales_orders WHERE id = $1 FOR UPDATE`, [input.orderId]);
+      const o = await q1<any>(`SELECT id, number, customer_id, rep_id, status, fulfill_from FROM sales_orders WHERE id = $1 FOR UPDATE`, [input.orderId]);
       if (!o) throw notFound('الطلبية');
+      if (o.fulfill_from !== 'van') throw new AppError('ORDER_WAREHOUSE', `الطلبية ${o.number} تُجهّز من المستودع`, 409);
+      if (o.status === 'pending_approval') throw new AppError('ORDER_NOT_APPROVED', `الطلبية ${o.number} بانتظار موافقة المدير`, 409);
       if (o.customer_id !== customer.id || o.rep_id !== repId) throw new AppError('ORDER_MISMATCH', 'الطلبية لا تخص هذا العميل');
       if (o.status !== 'open') throw new AppError('ORDER_CLOSED', `الطلبية ${o.number} ${o.status === 'fulfilled' ? 'منفذة' : 'ملغاة'}`, 409);
       order = o;

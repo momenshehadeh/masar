@@ -98,7 +98,7 @@ export class RepController {
   async offlineBundle() {
     const repId = ctx().userId!;
     const [me, company, van] = await Promise.all([
-      q1(`SELECT id, username, full_name, max_discount_pct FROM users WHERE id = $1`, [repId]),
+      q1(`SELECT id, username, full_name, max_discount_pct, rep_type FROM users WHERE id = $1`, [repId]),
       q1(`SELECT code, name, tax_number, commercial_reg, address, phone, prices_include_tax, geofence_m, enforce_geofence, return_auto_approve_limit
             FROM tenants WHERE id = app_tenant_id()`),
       q1<{ id: string }>(`SELECT id, name, vehicle_plate FROM warehouses WHERE rep_id = $1 AND type = 'van' AND is_active`, [repId]),
@@ -145,7 +145,7 @@ export class RepController {
     ]);
     return {
       serverTime: new Date().toISOString(),
-      me, company, van, customers, products,
+      me, company, van: van ?? null, customers, products,
       priceLists: { default: priceLists.find((l) => l.is_default)?.id ?? null, items: prices },
       returnReasons: RETURN_REASONS,
       recent: { invoices, payments, returns },
@@ -157,10 +157,10 @@ export class RepController {
            FROM promotions WHERE is_active AND ends_on >= current_date - 1 AND starts_on <= current_date + 7 ORDER BY created_at`,
       ),
       orders: await q(
-        `SELECT o.id, o.number, o.client_uuid, o.customer_id, o.delivery_date, o.est_total, o.notes, o.created_at,
+        `SELECT o.id, o.number, o.client_uuid, o.customer_id, o.delivery_date, o.est_total, o.notes, o.created_at, o.status, o.fulfill_from, o.approval_reason,
                 (SELECT json_agg(json_build_object('productId', l.product_id, 'unitId', l.unit_id, 'qty', l.qty::text) ORDER BY l.line_no)
                    FROM sales_order_lines l WHERE l.order_id = o.id) AS lines
-           FROM sales_orders o WHERE o.rep_id = $1 AND o.status = 'open' ORDER BY o.delivery_date, o.created_at`,
+           FROM sales_orders o WHERE o.rep_id = $1 AND o.status IN ('open', 'pending_approval') ORDER BY o.delivery_date, o.created_at`,
         [repId],
       ),
     };

@@ -5,6 +5,7 @@ import { Badge, Button, cx, EmptyState, ErrorBox, Money, Num, SearchInput } from
 import { fmtDate, fmtDecimal, fmtQty, todayISO } from '@/lib/format';
 import { estimateLine, milliToStr, sumEst, toMilli } from '@/lib/money';
 import { applyPromotions, promoLabel, type Promo } from '@/lib/promotions';
+import { isCreditRep } from '../lib/types';
 import { locate } from '../lib/locate';
 import { baseQty, priceFor } from '../lib/pricing';
 import { navigate } from '../lib/router';
@@ -110,6 +111,9 @@ export function InvoicePage({ id, mode = 'invoice', fromOrder }: { id: string; m
   const creditLimit = toMilli(cu.credit_limit);
   const availableCredit = creditLimit - toMilli(cu.balance);
   const creditBad = paymentType === 'credit' && (creditLimit <= 0n || totals.total > availableCredit);
+  const credit = isCreditRep(bundle);
+  const pendingOrders = (view?.openOrders ?? []).filter((o) => o.customerId === id && o.key !== fromOrder).reduce((s, o) => s + toMilli(o.estTotal), 0n);
+  const overLimit = creditLimit <= 0n || toMilli(cu.balance) + pendingOrders + totals.total > creditLimit;
 
   const setLine = (pid: string, patch: Partial<CartLine>) => {
     const p = byId[pid];
@@ -171,7 +175,9 @@ export function InvoicePage({ id, mode = 'invoice', fromOrder }: { id: string; m
       </div>
       <h1 className="text-xl font-bold">{step === 'items' ? (isOrder ? 'طلبية جديدة' : 'فاتورة جديدة') : (isOrder ? 'مراجعة الطلبية' : 'مراجعة وإصدار')}<span className="block text-sm font-normal text-muted">{cu.name}</span></h1>
       {order && <div className="rounded-lg bg-info-soft p-3 text-sm text-info">من الطلبية <span className="num font-semibold">{order.number}</span>. عدّل الكميات حسب الموجود بالسيارة.</div>}
-      {isOrder && <div className="rounded-lg bg-surface-2 p-3 text-xs text-muted">الطلبية ما بتنقص من السيارة. المستودع بيجهّز التحميل، وبتتحول لفاتورة لما تسلّم البضاعة.</div>}
+      {isOrder && <div className="rounded-lg bg-surface-2 p-3 text-xs text-muted">{credit
+        ? 'الطلبية آجلة على حساب العميل. المستودع بيجهّزها وبتنعمل فاتورتها وقت التسليم.'
+        : 'الطلبية ما بتنقص من السيارة. المستودع بيجهّز التحميل، وبتتحول لفاتورة لما تسلّم البضاعة.'}</div>}
       {error && <ErrorBox message={error} />}
 
       {step === 'items' && (
@@ -192,7 +198,7 @@ export function InvoicePage({ id, mode = 'invoice', fromOrder }: { id: string; m
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-semibold leading-snug">{p.name}</div>
-                        <div className="text-xs text-muted"><Num>{p.sku}</Num> · {vanBase <= 0n ? <span className={isOrder ? '' : 'text-bad'}>غير متوفر في السيارة</span> : <>في السيارة <Num>{fmtQty(p.van_qty)}</Num> {p.base_unit}</>}</div>
+                        <div className="text-xs text-muted"><Num>{p.sku}</Num>{credit ? <> · {p.base_unit}</> : <> · {vanBase <= 0n ? <span className={isOrder ? '' : 'text-bad'}>غير متوفر في السيارة</span> : <>في السيارة <Num>{fmtQty(p.van_qty)}</Num> {p.base_unit}</>}</>}</div>
                         {pp.map((x) => <div key={x.id} className="mt-1"><Badge tone="accent">{promoText(x, p.base_unit)}</Badge></div>)}
                       </div>
                       <div className="text-left">
@@ -275,6 +281,12 @@ export function InvoicePage({ id, mode = 'invoice', fromOrder }: { id: string; m
                 <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} /></label>
               <div className="flex justify-between border-t border-line pt-3 text-base font-bold"><span>القيمة التقديرية</span><Money v={milliToStr(totals.total)} cur /></div>
               <p className="text-xs text-muted">السعر النهائي والخصومات والعروض بتنحسب عند الفاتورة.</p>
+              {credit && overLimit && (
+                <div className="rounded-lg border border-accent/30 bg-accent-soft p-3 text-sm">
+                  {creditLimit <= 0n ? 'العميل نقدي (ما إله سقف دين).' : <>الرصيد <Money v={cu.balance} /> + طلبيات قيد التنفيذ <Money v={milliToStr(pendingOrders)} /> + هذه الطلبية بتتجاوز السقف <Money v={cu.credit_limit} />.</>}
+                  {' '}الطلبية بتنحفظ وبتستنى <b>موافقة المدير</b> قبل ما تتجهّز.
+                </div>
+              )}
             </section>
           ) : (<>
           <section className="card p-4">

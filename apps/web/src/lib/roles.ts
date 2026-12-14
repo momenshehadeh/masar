@@ -54,6 +54,8 @@ const P = {
   orders: ['sales_manager', 'supervisor', 'storekeeper', 'accountant'],
   ordersLoading: ['sales_manager', 'supervisor', 'storekeeper', 'accountant'],
   ordersCancel: ['sales_manager', 'supervisor'],
+  ordersApprove: ['sales_manager', 'supervisor'],
+  ordersFulfill: ['storekeeper', 'accountant', 'sales_manager'],
 } satisfies Record<string, Role[]>;
 
 export type Perm = keyof typeof P;

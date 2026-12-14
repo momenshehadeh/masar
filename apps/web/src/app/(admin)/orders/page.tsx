@@ -59,33 +59,38 @@ function Loading_() {
 
 export default function OrdersPage() {
   const { user } = useAuth();
-  const [tab, setTab] = useState<'open' | 'all' | 'loading'>('open');
+  const [tab, setTab] = useState<'pending_approval' | 'open' | 'all' | 'loading'>('open');
+  const [kind, setKind] = useState('');
   const [repId, setRep] = useState('');
   const reps = useReps();
-  const { data, error, loading, reload } = useApi<any[]>(tab === 'loading' ? null : `/orders${qs({ status: tab, repId: repId || undefined })}`);
+  const { data, error, loading, reload } = useApi<any[]>(tab === 'loading' ? null : `/orders${qs({ status: tab, repId: repId || undefined, fulfillFrom: kind || undefined })}`);
 
   return (
     <>
-      <PageHeader title="الطلبيات المسبقة" subtitle="طلبات العملاء اللي سجّلها المندوبين للتسليم لاحقاً، وتجهيز تحميل السيارات" />
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'open', label: 'المفتوحة' }, { key: 'all', label: 'الكل' }, ...(can(user?.role, 'ordersLoading') ? [{ key: 'loading' as const, label: 'تجهيز التحميل' }] : [])]} />
+      <PageHeader title="الطلبيات" subtitle="طلبيات الكاش فان المسبقة (تحميل السيارات)، وطلبيات مندوبي الذمم الآجلة اللي بتتجهّز من المستودع" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'pending_approval', label: 'بانتظار الموافقة' }, { key: 'open', label: 'المفتوحة' }, { key: 'all', label: 'الكل' }, ...(can(user?.role, 'ordersLoading') ? [{ key: 'loading' as const, label: 'تجهيز التحميل' }] : [])]} />
       {tab === 'loading' ? <Loading_ /> : (
         <>
-          <Card className="mb-4" bodyClass="p-3">
+          <Card className="mb-4" bodyClass="flex flex-wrap gap-3 p-3">
             <select className="input max-w-xs" value={repId} onChange={(e) => setRep(e.target.value)}>
               <option value="">كل المندوبين</option>{reps.data?.map((r) => <option key={r.id} value={r.id}>{r.full_name}</option>)}
+            </select>
+            <select className="input max-w-xs" value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="">كل الطلبيات</option><option value="warehouse">مندوبي الذمم (من المستودع)</option><option value="van">الكاش فان (من السيارة)</option>
             </select>
           </Card>
           {error && <ErrorBox message={error} retry={reload} />}
           {loading && !data ? <Loading /> : data && (data.length === 0 ? <Card><EmptyState title="لا توجد طلبيات" hint="المندوب بيسجّل الطلبية من صفحة العميل بالتطبيق" icon="list" /></Card> : (
             <TableWrap>
               <table className="tbl">
-                <thead><tr><th>الرقم</th><th>العميل</th><th>المندوب</th><th>التسليم</th><th>الحالة</th><th className="n">الأصناف</th><th className="n">القيمة التقديرية</th></tr></thead>
+                <thead><tr><th>الرقم</th><th>العميل</th><th>المندوب</th><th>النوع</th><th>التسليم</th><th>الحالة</th><th className="n">الأصناف</th><th className="n">القيمة التقديرية</th></tr></thead>
                 <tbody>
                   {data.map((o) => (
                     <tr key={o.id}>
                       <td><Link href={`/orders/${o.id}`} className="num font-medium hover:text-brand-fg hover:underline">{o.number}</Link><div className="text-xs text-muted num">{fmtDateTime(o.created_at)}</div></td>
                       <td>{o.customer_name}</td>
                       <td>{o.rep_name}</td>
+                      <td className="text-xs">{o.fulfill_from === 'warehouse' ? <Badge tone="accent">ذمم · مستودع</Badge> : <Badge>كاش فان</Badge>}</td>
                       <td><span className="num">{fmtDate(o.delivery_date)}</span></td>
                       <td><Badge tone={ORDER_STATUS[o.status].tone}>{ORDER_STATUS[o.status].label}</Badge>{o.invoice_number && <div className="text-xs text-muted num">{o.invoice_number}</div>}</td>
                       <td className="n"><span className="num">{o.lines}</span></td>
