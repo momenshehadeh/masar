@@ -52,7 +52,7 @@ export function SupplierModal({ initial, onClose, onDone }: { initial?: Supplier
         </Field>
         <Field label="العنوان" className="sm:col-span-2"><input className="input" value={f.address} onChange={set('address')} /></Field>
         {!initial && (
-          <Field label="رصيد افتتاحي (د.أ)" hint="ما عليكم لهذا المورد قبل بدء العمل على مسار" className="sm:col-span-2">
+          <Field label="رصيد افتتاحي (د.أ)" hint="ما عليكم لهذا المورد قبل بدء العمل على رصّتنا" className="sm:col-span-2">
             <input className="input" dir="ltr" inputMode="decimal" value={f.openingBalance} onChange={set('openingBalance')} placeholder="0.000" />
           </Field>
         )}

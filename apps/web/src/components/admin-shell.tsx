@@ -171,7 +171,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="flex items-center gap-3 px-4 py-4">
         <Logo size={34} />
         <div className="min-w-0">
-          <div className="text-lg font-bold leading-tight">مسار</div>
+          <div className="text-lg font-bold leading-tight">رصّتنا</div>
           <div className="truncate text-xs text-muted">{user.tenant_name}</div>
         </div>
       </div>
@@ -228,7 +228,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur lg:hidden">
           <button onClick={() => setOpen(true)} className="-ms-2 rounded-lg p-2 hover:bg-surface-3" aria-label="القائمة"><Icon name="menu" size={22} /></button>
           <Logo size={26} />
-          <span className="font-bold">مسار</span>
+          <span className="font-bold">رصّتنا</span>
           <span className="min-w-0 flex-1 truncate text-xs text-muted">{user.tenant_name}</span>
           <button onClick={() => setCalc(true)} className="-me-2 rounded-lg p-2 hover:bg-surface-3" aria-label="حاسبة الكرتونة"><Icon name="calculator" size={20} /></button>
         </header>

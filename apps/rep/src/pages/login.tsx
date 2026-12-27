@@ -33,9 +33,9 @@ export function LoginForm({ onDone }: { onDone?: () => void }) {
     <form onSubmit={submit} className="space-y-4">
       {error && <ErrorBox message={error} />}
       {editServer ? (
-        <Field label="عنوان الخادم" hint="الرابط الذي يفتح عليه نظام مسار، مثل masar.company.com">
+        <Field label="عنوان الخادم" hint="الرابط الذي يفتح عليه نظام رصّتنا، مثل app.company.com">
           <input className="input h-12" dir="ltr" inputMode="url" autoCapitalize="off" autoCorrect="off" value={server}
-            onChange={(e) => setServer(e.target.value)} placeholder="masar.company.com" required />
+            onChange={(e) => setServer(e.target.value)} placeholder="app.company.com" required />
         </Field>
       ) : (
         <div className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-sm">
@@ -56,7 +56,7 @@ export function LoginPage() {
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-10" style={{ paddingTop: 'max(2.5rem, env(safe-area-inset-top))' }}>
       <div className="mb-8 text-center">
         <Logo size={56} className="mx-auto" />
-        <h1 className="mt-3 text-2xl font-bold">مسار المندوب</h1>
+        <h1 className="mt-3 text-2xl font-bold">رصّتنا للمندوب</h1>
         <p className="mt-1 text-sm text-muted">يعمل بدون إنترنت، ويرسل الفواتير تلقائياً عند الاتصال</p>
       </div>
       <div className="card p-5"><LoginForm /></div>

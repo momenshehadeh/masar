@@ -42,7 +42,7 @@ export function SettingsPage() {
           </>
         )}
       </Card>
-      <p className="text-center text-xs text-faint">مسار المندوب · الإصدار <Num>1.3.0</Num></p>
+      <p className="text-center text-xs text-faint">رصّتنا للمندوب · الإصدار <Num>1.4.0</Num></p>
     </div>
   );
 }

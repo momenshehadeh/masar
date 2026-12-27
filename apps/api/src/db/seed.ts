@@ -99,7 +99,7 @@ async function main() {
     return;
   }
   const tenantId = await createTenant({
-    code: 'demo', name: 'شركة مسار التجريبية للتوزيع', taxNumber: '000000000', address: 'عمّان - الأردن', phone: '06-0000000',
+    code: 'demo', name: 'شركة رصّتنا التجريبية للتوزيع', taxNumber: '000000000', address: 'عمّان - الأردن', phone: '06-0000000',
     owner: { username: 'admin', fullName: 'المدير العام', password: 'admin12345' },
     features: ALL_FEATURES,
   });

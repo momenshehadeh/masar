@@ -7,7 +7,7 @@ import { errMsg } from '@/lib/api';
 import { homeFor, useAuth } from '@/lib/auth';
 import { DEMO } from '@/lib/demo';
 
-/** يقبل فقط مساراً داخل نفس الموقع، حتى لا يُستغل رابط الدخول للتحويل لموقع خارجي */
+/** يقبل فقط رصّتنااً داخل نفس الموقع، حتى لا يُستغل رابط الدخول للتحويل لموقع خارجي */
 function safeNext(next: string | null): string | null {
   if (!next || !next.startsWith('/') || next.startsWith('//') || /[\\\s\x00-\x1f]/.test(next)) return null;
   try {
@@ -55,7 +55,7 @@ function LoginForm() {
       <div className="mb-2 flex flex-col items-center gap-3 text-center">
         <Logo size={52} />
         <div>
-          <h1 className="text-2xl font-bold">مسار</h1>
+          <h1 className="text-2xl font-bold">رصّتنا</h1>
           <p className="mt-1 text-sm text-muted">المبيعات الميدانية والمخزون والمحاسبة</p>
         </div>
       </div>

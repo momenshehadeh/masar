@@ -117,7 +117,7 @@ export function InvoiceDocument({ inv, compact }: { inv: any; compact?: boolean 
         </dl>
       </section>
       <footer className="border-t border-line bg-surface-2 px-5 py-2 text-center text-[0.7rem] text-muted">
-        {s.name} · {fmtJOD(inv.total)} · صادرة عبر مسار
+        {s.name} · {fmtJOD(inv.total)} · صادرة عبر رصّتنا
       </footer>
     </article>
   );

@@ -3,16 +3,16 @@ import './globals.css';
 import { Providers } from './providers';
 
 export const metadata: Metadata = {
-  title: { default: 'مسار', template: '%s · مسار' },
-  description: 'مسار — إدارة المبيعات الميدانية والمخزون والمحاسبة للموزعين',
-  applicationName: 'مسار',
+  title: { default: 'رصّتنا', template: '%s · رصّتنا' },
+  description: 'رصّتنا — إدارة المبيعات الميدانية والمخزون والمحاسبة للموزعين',
+  applicationName: 'رصّتنا',
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#10a99b' },
+    { media: '(prefers-color-scheme: light)', color: '#0b7a71' },
     { media: '(prefers-color-scheme: dark)', color: '#0d1517' },
   ],
 };
