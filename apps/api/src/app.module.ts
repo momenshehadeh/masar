@@ -30,6 +30,7 @@ import { OrdersController } from './modules/sales/orders';
 import { InvoiceAdminController } from './modules/sales/invoice-admin.controller';
 import { InvoiceAdminService } from './modules/sales/invoice-admin.service';
 import { StockDocsService } from './modules/stock/stock-docs.service';
+import { StockReportsService } from './modules/stock/stock-reports.service';
 import { StockController } from './modules/stock/stock.controller';
 import { StockService } from './modules/stock/stock.service';
 import { UploadsController } from './modules/uploads/uploads.controller';
@@ -43,7 +44,7 @@ import { HealthController } from './health.controller';
     PurchasesController, FinanceController, ClosingController, VehiclesController, PayrollController, PromotionsController, OrdersController, InvoiceAdminController,
   ],
   providers: [
-    PostingService, StockService, StockDocsService, InvoicesService, InvoiceAdminService, ReturnsService, PaymentsService, EInvoiceService, AssistantService, PurchasesService, FinanceService, PayrollService,
+    PostingService, StockService, StockDocsService, StockReportsService, InvoicesService, InvoiceAdminService, ReturnsService, PaymentsService, EInvoiceService, AssistantService, PurchasesService, FinanceService, PayrollService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_INTERCEPTOR, useClass: TenantTransactionInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

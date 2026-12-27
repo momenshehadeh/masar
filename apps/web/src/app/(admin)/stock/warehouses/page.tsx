@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useToast } from '@/components/toast';
 import { Badge, Button, Card, ErrorBox, Field, Loading, Modal, PageHeader, TableWrap } from '@/components/ui';
@@ -20,9 +21,9 @@ export default function WarehousesPage() {
   const [f, setF] = useState(empty);
   const [busy, setBusy] = useState(false);
 
-  function open(w: Warehouse | 'new') {
+  function open(w: Warehouse | 'new', type = 'van') {
     setEdit(w);
-    setF(w === 'new' ? empty : { code: w.code, name: w.name, type: w.type, vehiclePlate: w.vehicle_plate ?? '', repId: w.rep_id ?? '', isActive: w.is_active });
+    setF(w === 'new' ? { ...empty, type } : { code: w.code, name: w.name, type: w.type, vehiclePlate: w.vehicle_plate ?? '', repId: w.rep_id ?? '', isActive: w.is_active });
   }
 
   async function save() {
@@ -41,13 +42,13 @@ export default function WarehousesPage() {
 
   return (
     <>
-      <PageHeader title="المستودعات والسيارات" subtitle="كل سيارة مستودع متنقل مرتبط بمندوب واحد"
-        actions={canEdit && <Button icon="plus" onClick={() => open('new')}>مستودع / سيارة جديدة</Button>} />
+      <PageHeader title="المستودعات والسيارات" subtitle="الرئيسي بيستلم من الموردين، والثانوي بيتعبّى بسحب من الرئيسي، وكل سيارة مستودع متنقل لمندوب واحد"
+        actions={canEdit && <><Button icon="plus" onClick={() => open('new', 'branch')}>مستودع ثانوي</Button><Button icon="plus" variant="secondary" onClick={() => open('new')}>سيارة جديدة</Button></>} />
       {error && <ErrorBox message={error} retry={reload} />}
       {loading && !data ? <Loading /> : data && (
         <TableWrap>
           <table className="tbl">
-            <thead><tr><th>الرمز</th><th>الاسم</th><th>النوع</th><th>رقم اللوحة</th><th>المندوب</th><th>الحالة</th><th></th></tr></thead>
+            <thead><tr><th>الرمز</th><th>الاسم</th><th>النوع</th><th>رقم اللوحة</th><th>المندوب</th><th>الحالة</th><th>محتوياته</th><th></th></tr></thead>
             <tbody>
               {data.map((w) => (
                 <tr key={w.id}>
@@ -57,6 +58,12 @@ export default function WarehousesPage() {
                   <td><span className="num">{w.vehicle_plate ?? '—'}</span></td>
                   <td>{w.rep_name ?? (w.type === 'van' ? <span className="text-warn">غير مخصصة</span> : '—')}</td>
                   <td>{w.is_active ? <Badge tone="ok" dot>فعّال</Badge> : <Badge>موقوف</Badge>}</td>
+                  <td><div className="flex flex-wrap gap-x-3 text-xs font-medium text-brand-fg">
+                    <Link className="hover:underline" href={`/stock?wh=${w.id}`}>الأصناف</Link>
+                    <Link className="hover:underline" href={`/stock/documents?wh=${w.id}`}>الاستلام والسحب</Link>
+                    <Link className="hover:underline" href={`/stock/movements?wh=${w.id}`}>الحركات</Link>
+                    {w.type === 'branch' && w.is_active && can(user?.role, 'transfers') && <Link className="hover:underline" href={`/stock/transfer?type=transfer&to=${w.id}`}>سحب إليه</Link>}
+                  </div></td>
                   <td className="text-left">{canEdit && <Button size="sm" variant="ghost" icon="edit" onClick={() => open(w)}>تعديل</Button>}</td>
                 </tr>
               ))}
@@ -72,7 +79,7 @@ export default function WarehousesPage() {
               {Object.entries(WAREHOUSE_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </Field>
-          <Field label="الرمز" required><input className="input" dir="ltr" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="VAN4" /></Field>
+          <Field label="الرمز" required><input className="input" dir="ltr" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder={f.type === 'van' ? 'VAN4' : 'WH2'} /></Field>
           <Field label="الاسم" required className="sm:col-span-2"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
           {f.type === 'van' && <>
             <Field label="رقم اللوحة"><input className="input" dir="ltr" value={f.vehiclePlate} onChange={(e) => setF({ ...f, vehiclePlate: e.target.value })} placeholder="12-34567" /></Field>

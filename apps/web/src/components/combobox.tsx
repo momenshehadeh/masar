@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { matches } from './col-filter';
 import { cx } from './ui';
 
-export interface ComboItem { id: string; label: string; sub?: string; disabled?: boolean }
+export interface ComboItem { id: string; label: string; sub?: string; disabled?: boolean; /** نص إضافي للبحث لا يظهر (باركود، رمز SAP) */ search?: string }
 
 /** قائمة اختيار قابلة للبحث (بديل select للقوائم الطويلة) */
 export function Combobox({ items, value, onChange, placeholder = 'اختر…', className = '', required, ariaLabel }:
@@ -13,11 +14,8 @@ export function Combobox({ items, value, onChange, placeholder = 'اختر…', 
   const ref = useRef<HTMLDivElement>(null);
   const selected = items.find((i) => i.id === value);
 
-  const filtered = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    const xs = t ? items.filter((i) => i.label.toLowerCase().includes(t) || i.sub?.toLowerCase().includes(t)) : items;
-    return xs.slice(0, 80);
-  }, [items, q]);
+  const found = useMemo(() => (q.trim() ? items.filter((i) => matches(`${i.label} ${i.sub ?? ''} ${i.search ?? ''}`, q)) : items), [items, q]);
+  const filtered = found.slice(0, 80);
 
   useEffect(() => {
     const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
@@ -47,6 +45,7 @@ export function Combobox({ items, value, onChange, placeholder = 'اختر…', 
       {open && (
         <ul role="listbox" className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg">
           {filtered.length === 0 && <li className="px-3 py-2 text-sm text-muted">لا نتائج</li>}
+          {filtered.length > 0 && (q || found.length > 80) && <li className="px-3 py-1 text-xs text-muted">النتائج: <span className="num">{found.length}</span>{found.length > 80 && ' (اكتب أكثر لتضييق البحث)'}</li>}
           {filtered.map((i, idx) => (
             <li key={i.id} role="option" aria-selected={i.id === value} aria-disabled={i.disabled}
               onMouseDown={(e) => { e.preventDefault(); pick(i); }} onMouseEnter={() => setHi(idx)}

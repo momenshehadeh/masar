@@ -1,10 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import { ResultCount, useColFilters } from '@/components/col-filter';
 import { Badge, Card, EmptyState, ErrorBox, Loading, Money, PageHeader, TableWrap, Tabs } from '@/components/ui';
 import { qs } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useReps } from '@/lib/data';
 import { fmtDate, fmtDateTime, fmtQty } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { ORDER_STATUS } from '@/lib/labels';
@@ -60,10 +60,11 @@ function Loading_() {
 export default function OrdersPage() {
   const { user } = useAuth();
   const [tab, setTab] = useState<'pending_approval' | 'open' | 'all' | 'loading'>('open');
-  const [kind, setKind] = useState('');
-  const [repId, setRep] = useState('');
-  const reps = useReps();
-  const { data, error, loading, reload } = useApi<any[]>(tab === 'loading' ? null : `/orders${qs({ status: tab, repId: repId || undefined, fulfillFrom: kind || undefined })}`);
+  const { data, error, loading, reload } = useApi<any[]>(tab === 'loading' ? null : `/orders${qs({ status: tab })}`);
+  const flt = useColFilters(data, {
+    number: (o) => `${o.number} ${fmtDateTime(o.created_at)}`, customer: (o) => o.customer_name, rep: (o) => o.rep_name, kind: (o) => (o.fulfill_from === 'warehouse' ? 'ذمم · مستودع' : 'كاش فان'),
+    date: (o) => fmtDate(o.delivery_date), status: (o) => ORDER_STATUS[o.status].label, lines: (o) => o.lines, total: (o) => o.est_total,
+  });
 
   return (
     <>
@@ -71,21 +72,14 @@ export default function OrdersPage() {
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'pending_approval', label: 'بانتظار الموافقة' }, { key: 'open', label: 'المفتوحة' }, { key: 'all', label: 'الكل' }, ...(can(user?.role, 'ordersLoading') ? [{ key: 'loading' as const, label: 'تجهيز التحميل' }] : [])]} />
       {tab === 'loading' ? <Loading_ /> : (
         <>
-          <Card className="mb-4" bodyClass="flex flex-wrap gap-3 p-3">
-            <select className="input max-w-xs" value={repId} onChange={(e) => setRep(e.target.value)}>
-              <option value="">كل المندوبين</option>{reps.data?.map((r) => <option key={r.id} value={r.id}>{r.full_name}</option>)}
-            </select>
-            <select className="input max-w-xs" value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="">كل الطلبيات</option><option value="warehouse">مندوبي الذمم (من المستودع)</option><option value="van">الكاش فان (من السيارة)</option>
-            </select>
-          </Card>
           {error && <ErrorBox message={error} retry={reload} />}
-          {loading && !data ? <Loading /> : data && (data.length === 0 ? <Card><EmptyState title="لا توجد طلبيات" hint="المندوب بيسجّل الطلبية من صفحة العميل بالتطبيق" icon="list" /></Card> : (
-            <TableWrap>
+          {loading && !data ? <Loading /> : data && (data.length === 0 ? <Card><EmptyState title="لا توجد طلبيات" hint="المندوب بيسجّل الطلبية من صفحة العميل بالتطبيق" icon="list" /></Card> : (<>
+            <ResultCount shown={flt.rows.length} total={data.length} active={flt.active} clear={flt.clear} />
+            <TableWrap tall>
               <table className="tbl">
-                <thead><tr><th>الرقم</th><th>العميل</th><th>المندوب</th><th>النوع</th><th>التسليم</th><th>الحالة</th><th className="n">الأصناف</th><th className="n">القيمة التقديرية</th></tr></thead>
+                <thead><tr>{flt.th('number', 'الرقم')}{flt.th('customer', 'العميل')}{flt.th('rep', 'المندوب', { select: true })}{flt.th('kind', 'النوع', { select: true })}{flt.th('date', 'التسليم')}{flt.th('status', 'الحالة', { select: true })}{flt.th('lines', 'الأصناف', { n: true })}{flt.th('total', 'القيمة التقديرية', { n: true })}</tr></thead>
                 <tbody>
-                  {data.map((o) => (
+                  {flt.rows.map((o) => (
                     <tr key={o.id}>
                       <td><Link href={`/orders/${o.id}`} className="num font-medium hover:text-brand-fg hover:underline">{o.number}</Link><div className="text-xs text-muted num">{fmtDateTime(o.created_at)}</div></td>
                       <td>{o.customer_name}</td>
@@ -100,7 +94,7 @@ export default function OrdersPage() {
                 </tbody>
               </table>
             </TableWrap>
-          ))}
+          </>))}
         </>
       )}
     </>

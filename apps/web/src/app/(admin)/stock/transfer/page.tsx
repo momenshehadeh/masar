@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { newLine, StockLine, StockLinesEditor } from '@/components/stock-lines';
@@ -11,9 +12,9 @@ import { STOCK_DOC_TYPE, WAREHOUSE_TYPE } from '@/lib/labels';
 
 type T = 'load' | 'unload' | 'transfer' | 'damage_writeoff';
 const RULES: Record<T, { from: (w: Warehouse) => boolean; to: (w: Warehouse) => boolean; hint: string }> = {
-  load: { from: (w) => w.type === 'main' || w.type === 'branch', to: (w) => w.type === 'van', hint: 'من مستودع إلى سيارة مندوب — يُصرف الأقرب انتهاءً أولاً' },
-  unload: { from: (w) => w.type === 'van', to: (w) => w.type === 'main' || w.type === 'branch', hint: 'إرجاع بضاعة السيارة إلى المستودع' },
-  transfer: { from: (w) => w.type !== 'damaged', to: (w) => w.type !== 'damaged', hint: 'نقل بين أي مستودعين (ليس التوالف)' },
+  load: { from: (w) => w.type === 'main', to: (w) => w.type === 'van', hint: 'من المستودع الرئيسي إلى سيارة مندوب — يُصرف الأقرب انتهاءً أولاً' },
+  unload: { from: (w) => w.type === 'van', to: (w) => w.type === 'main', hint: 'إرجاع بضاعة السيارة إلى المستودع الرئيسي' },
+  transfer: { from: (w) => w.type !== 'damaged', to: (w) => w.type !== 'damaged', hint: 'سحب بضاعة من المستودع الرئيسي إلى الثانوي (أو إرجاعها). بدون مورد وبدون قيد محاسبي' },
   damage_writeoff: { from: (w) => w.type !== 'damaged', to: (w) => w.type === 'damaged', hint: 'نقل بضاعة تالفة لمستودع التوالف وتسجيلها خسارة' },
 };
 
@@ -28,7 +29,7 @@ function TransferForm() {
   const froms = active.filter(RULES[type].from);
   const tos = active.filter(RULES[type].to);
   const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [to, setTo] = useState(params.get('to') ?? '');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<StockLine[]>([newLine()]);
   const [busy, setBusy] = useState(false);
@@ -36,7 +37,7 @@ function TransferForm() {
 
   useEffect(() => {
     if (!froms.find((w) => w.id === from)) setFrom(froms[0]?.id ?? '');
-    if (!tos.find((w) => w.id === to)) setTo(tos.find((w) => w.id !== froms[0]?.id)?.id ?? '');
+    if (!tos.find((w) => w.id === to)) setTo((type === 'transfer' ? tos.find((w) => w.type === 'branch') : tos.find((w) => w.id !== froms[0]?.id))?.id ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type, whs.data]);
 
@@ -63,7 +64,10 @@ function TransferForm() {
     <>
       <PageHeader title={STOCK_DOC_TYPE[type]} back="/stock" subtitle={RULES[type].hint} />
       <Tabs value={type} onChange={(t) => { setType(t); setLines([newLine()]); }}
-        tabs={(['load', 'unload', 'transfer', 'damage_writeoff'] as T[]).map((k) => ({ key: k, label: STOCK_DOC_TYPE[k] }))} />
+        tabs={(['transfer', 'load', 'unload', 'damage_writeoff'] as T[]).map((k) => ({ key: k, label: STOCK_DOC_TYPE[k] }))} />
+      {type === 'transfer' && whs.data && !whs.data.some((w) => w.type === 'branch' && w.is_active) && (
+        <div className="mb-4 rounded-lg bg-info-soft p-3 text-sm">ما في مستودع ثانوي بعد. أضفه من <Link href="/stock/warehouses" className="font-semibold text-brand-fg hover:underline">المستودعات والسيارات</Link>.</div>
+      )}
       <form onSubmit={submit} className="space-y-5">
         {error && <ErrorBox message={error} />}
         <Card bodyClass="grid gap-4 p-4 sm:grid-cols-3">
@@ -74,6 +78,7 @@ function TransferForm() {
           </Field>
           <Field label="إلى" required>
             <select className="input" value={to} onChange={(e) => setTo(e.target.value)} required>
+              {!to && <option value="">اختر المستودع…</option>}
               {tos.filter((w) => w.id !== from).map((w) => <option key={w.id} value={w.id}>{label(w)}</option>)}
             </select>
           </Field>

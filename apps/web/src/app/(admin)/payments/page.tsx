@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { Combobox } from '@/components/combobox';
 import { MoneySelect } from '@/components/finance';
 import { useToast } from '@/components/toast';
+import { ResultCount, useColFilters } from '@/components/col-filter';
 import { Badge, Button, Card, EmptyState, ErrorBox, Field, Loading, Modal, Money, PageHeader, TableWrap } from '@/components/ui';
 import { errMsg, post, qs } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useReps } from '@/lib/data';
 import { fmtDate, fmtDateTime, todayISO } from '@/lib/format';
 import { uuid } from '@/lib/geo';
 import { useApi } from '@/lib/hooks';
@@ -64,34 +64,30 @@ export default function PaymentsPage() {
   const { user } = useAuth();
   const [from, setFrom] = useState(todayISO(-30));
   const [to, setTo] = useState(todayISO());
-  const [repId, setRep] = useState('');
-  const [method, setMethod] = useState('');
   const [open, setOpen] = useState(0);
-  const reps = useReps();
-  const { data, error, loading, reload } = useApi<any[]>(`/payments${qs({ from, to, repId, method })}`);
-  const total = milliToStr((data ?? []).reduce((a, p) => a + toMilli(p.amount), 0n));
+  const { data, error, loading, reload } = useApi<any[]>(`/payments${qs({ from, to })}`);
+  const flt = useColFilters(data, {
+    number: (p) => p.number, date: (p) => fmtDateTime(p.received_at), customer: (p) => p.customer_name, rep: (p) => p.rep_name, method: (p) => PAY_METHOD[p.method],
+    cheque: (p) => (p.cheque_no ? `${p.cheque_no} ${fmtDate(p.cheque_due_date)}` : ''), amount: (p) => p.amount,
+  });
+  const total = milliToStr(flt.rows.reduce((a, p) => a + toMilli(p.amount), 0n));
 
   return (
     <>
       <PageHeader title="التحصيل (سندات القبض)" subtitle="آخر 300 سند في الفترة"
         actions={can(user?.role, 'paymentsCreate') && <Button icon="plus" onClick={() => setOpen((x) => x + 1)}>سند قبض</Button>} />
-      <Card className="mb-4" bodyClass="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Card className="mb-4" bodyClass="grid gap-3 p-3 sm:grid-cols-2 lg:max-w-md">
         <label className="text-xs text-muted">من<input type="date" className="input mt-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-xs text-muted">إلى<input type="date" className="input mt-1" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-        <label className="text-xs text-muted">المحصّل
-          <select className="input mt-1" value={repId} onChange={(e) => setRep(e.target.value)}><option value="">الكل</option>{reps.data?.map((r) => <option key={r.id} value={r.id}>{r.full_name}</option>)}</select>
-        </label>
-        <label className="text-xs text-muted">الطريقة
-          <select className="input mt-1" value={method} onChange={(e) => setMethod(e.target.value)}><option value="">الكل</option>{Object.entries(PAY_METHOD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        </label>
       </Card>
       {error && <ErrorBox message={error} retry={reload} />}
-      {loading && !data ? <Loading /> : data && (data.length === 0 ? <Card><EmptyState title="لا توجد سندات قبض" icon="cash" /></Card> : (
+      {loading && !data ? <Loading /> : data && (data.length === 0 ? <Card><EmptyState title="لا توجد سندات قبض" icon="cash" /></Card> : (<>
+        <ResultCount shown={flt.rows.length} total={data.length} active={flt.active} clear={flt.clear} />
         <TableWrap tall>
           <table className="tbl">
-            <thead><tr><th>الرقم</th><th>التاريخ</th><th>العميل</th><th>المحصّل</th><th>الطريقة</th><th>الشيك</th><th className="n">المبلغ</th></tr></thead>
+            <thead><tr>{flt.th('number', 'الرقم')}{flt.th('date', 'التاريخ')}{flt.th('customer', 'العميل')}{flt.th('rep', 'المحصّل', { select: true })}{flt.th('method', 'الطريقة', { select: true })}{flt.th('cheque', 'الشيك')}{flt.th('amount', 'المبلغ', { n: true })}</tr></thead>
             <tbody>
-              {data.map((p) => (
+              {flt.rows.map((p) => (
                 <tr key={p.id}>
                   <td><span className="num font-medium">{p.number}</span></td>
                   <td><span className="num text-muted">{fmtDateTime(p.received_at)}</span></td>
@@ -103,10 +99,10 @@ export default function PaymentsPage() {
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr><td colSpan={6}>المجموع ({data.length} سند)</td><td className="n"><Money v={total} /></td></tr></tfoot>
+            <tfoot><tr><td colSpan={6}>المجموع ({flt.rows.length} سند)</td><td className="n"><Money v={total} /></td></tr></tfoot>
           </table>
         </TableWrap>
-      ))}
+      </>))}
       {open > 0 && <NewPayment key={open} open onClose={() => setOpen(0)} onDone={() => { setOpen(0); reload(); }} />}
     </>
   );

@@ -127,12 +127,13 @@ export class StockService {
     );
   }
 
-  async upsertBatch(productId: string, batchNo: string, expiryDate?: string | null): Promise<string> {
+  async upsertBatch(productId: string, batchNo: string, expiryDate?: string | null, productionDate?: string | null): Promise<string> {
     const r = await q1<{ id: string }>(
-      `INSERT INTO batches(tenant_id, product_id, batch_no, expiry_date) VALUES (app_tenant_id(), $1, $2, $3)
-       ON CONFLICT (product_id, batch_no) DO UPDATE SET expiry_date = coalesce(batches.expiry_date, EXCLUDED.expiry_date)
+      `INSERT INTO batches(tenant_id, product_id, batch_no, expiry_date, production_date) VALUES (app_tenant_id(), $1, $2, $3, $4)
+       ON CONFLICT (product_id, batch_no) DO UPDATE SET expiry_date = coalesce(batches.expiry_date, EXCLUDED.expiry_date),
+                                                          production_date = coalesce(batches.production_date, EXCLUDED.production_date)
        RETURNING id`,
-      [productId, batchNo, expiryDate ?? null],
+      [productId, batchNo, expiryDate ?? null, productionDate ?? null],
     );
     return r!.id;
   }

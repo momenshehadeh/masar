@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '@/components/icons';
+import { matches } from '@/components/col-filter';
 import { SignaturePad } from '@/components/signature-pad';
 import { Badge, Button, cx, EmptyState, ErrorBox, Money, Num, SearchInput } from '@/components/ui';
 import { fmtDate, fmtDecimal, fmtQty, todayISO } from '@/lib/format';
 import { estimateLine, milliToStr, sumEst, toMilli } from '@/lib/money';
+import { cartonText, priceParts } from '@/lib/pack';
 import { applyPromotions, promoLabel, type Promo } from '@/lib/promotions';
 import { isCreditRep } from '../lib/types';
 import { locate } from '../lib/locate';
@@ -103,8 +105,7 @@ export function InvoicePage({ id, mode = 'invoice', fromOrder }: { id: string; m
   const discBad = lines.some((x) => Number(x.l.discountPct || 0) > maxDisc);
 
   const filtered = useMemo(() => {
-    const t = search.trim().toLowerCase();
-    return catalog.filter((p) => !t || p.name.toLowerCase().includes(t) || p.sku.toLowerCase().includes(t) || !!p.sap_code?.toLowerCase().includes(t) || p.barcode === t || p.units.some((u) => u.barcode === t));
+    return search.trim() ? catalog.filter((p) => matches(`${p.name} ${p.sku} ${p.sap_code ?? ''} ${p.barcode ?? ''} ${p.units.map((u) => u.barcode ?? '').join(' ')}`, search)) : catalog;
   }, [catalog, search]);
 
   if (!cu || !bundle) return <EmptyState title="العميل غير موجود" icon="users" />;
@@ -183,6 +184,7 @@ export function InvoicePage({ id, mode = 'invoice', fromOrder }: { id: string; m
       {step === 'items' && (
         <>
           <SearchInput value={search} onChange={setSearch} placeholder="ابحث باسم الصنف أو الرمز أو الباركود" />
+          {search.trim() && <div className="text-xs text-muted">النتائج: <Num>{filtered.length}</Num> من <Num>{catalog.length}</Num></div>}
           {filtered.length === 0 ? <EmptyState title="لا توجد أصناف" icon="tag" /> : (
             <ul className="space-y-2.5">
               {filtered.map((p) => {
@@ -193,6 +195,9 @@ export function InvoicePage({ id, mode = 'invoice', fromOrder }: { id: string; m
                 const inCart = line && toMilli(line.qty) > 0n;
                 const out = !isOrder && vanBase <= 0n;
                 const pp = promoFor(p);
+                const full = unit.price ? priceParts(unit.price, p.tax_rate, incl) : null;
+                const box = p.units.filter((u) => !u.isBase).sort((a, b) => Number(b.factor) - Number(a.factor))[0];
+                const lineEst = inCart ? lines.find((x) => x.pid === p.id)?.est : undefined;
                 return (
                   <li key={p.id} className={cx('card p-3.5', inCart && 'border-brand-fg ring-1 ring-brand-fg/30', out && 'opacity-55')}>
                     <div className="flex items-start justify-between gap-2">
@@ -202,8 +207,9 @@ export function InvoicePage({ id, mode = 'invoice', fromOrder }: { id: string; m
                         {pp.map((x) => <div key={x.id} className="mt-1"><Badge tone="accent">{promoText(x, p.base_unit)}</Badge></div>)}
                       </div>
                       <div className="text-left">
-                        {unit.price ? <Money v={unit.price} strong /> : <span className="text-xs text-bad">بدون سعر</span>}
-                        <div className="text-[0.7rem] text-muted">لكل {unit.name}</div>
+                        {full ? <Money v={full.total} strong /> : <span className="text-xs text-bad">بدون سعر</span>}
+                        <div className="text-[0.7rem] text-muted">{unit.name} مع الضريبة</div>
+                        {full && <div className="text-[0.7rem] text-muted"><Money v={full.net} /> + ضريبة <Money v={full.tax} /></div>}
                       </div>
                     </div>
                     {!out && (
@@ -219,6 +225,13 @@ export function InvoicePage({ id, mode = 'invoice', fromOrder }: { id: string; m
                         <Stepper value={line?.qty ?? ''} onChange={(v) => setLine(p.id, { qty: v, unitId: unit.unitId })} max={isOrder ? undefined : maxUnits} />
                       </div>
                     )}
+                    {inCart && (
+                      <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 rounded-md bg-brand-soft/60 px-3 py-1.5 text-xs">
+                        <span>المجموع <b><Num>{fmtQty(baseQty(line.qty, unit.factor))}</Num> {p.base_unit}</b>{box && toMilli(baseQty(line.qty, unit.factor)) >= toMilli(box.factor) && <> ({cartonText(baseQty(line.qty, unit.factor), box.factor, box.name, p.base_unit)})</>}</span>
+                        {lineEst && <span>مع الضريبة <b><Money v={milliToStr(lineEst.total)} /></b></span>}
+                      </div>
+                    )}
+                    {(p.barcode || unit.barcode) && <div className="mt-2 border-t border-line pt-1.5 text-xs text-muted">الباركود <Num>{unit.barcode ?? p.barcode}</Num></div>}
                   </li>
                 );
               })}

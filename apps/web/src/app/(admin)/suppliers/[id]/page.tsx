@@ -37,7 +37,7 @@ export default function SupplierDetailPage() {
     <>
       <PageHeader back="/suppliers" title={sp ? sp.name : 'المورد'} subtitle={sp && <Num>{sp.code}</Num>}
         actions={<>
-          {can(user?.role, 'purchasesCreate') && <LinkButton href={`/purchases/new?supplier=${id}`} variant="primary" icon="plus" size="sm">فاتورة شراء</LinkButton>}
+          {can(user?.role, 'purchasesCreate') && <LinkButton href={`/purchases/new?supplier=${id}`} variant="primary" icon="plus" size="sm">استلام بضاعة</LinkButton>}
           {can(user?.role, 'supplierPay') && <Button size="sm" variant="secondary" icon="cash" onClick={() => setModal('pay')}>سند صرف</Button>}
           {can(user?.role, 'purchasesCreate') && <LinkButton href={`/purchases/return?supplier=${id}`} icon="return" size="sm">مرتجع</LinkButton>}
           {can(user?.role, 'suppliersEdit') && <Button size="sm" variant="ghost" icon="edit" onClick={() => setModal('edit')}>تعديل</Button>}

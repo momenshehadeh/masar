@@ -98,7 +98,8 @@ export class CatalogController {
                 WHERE sb.product_id = p.id AND w.type <> 'damaged') AS stock_qty
          FROM products p JOIN tax_categories tc ON tc.id = p.tax_category_id
          LEFT JOIN product_costs pc ON pc.product_id = p.id
-        WHERE ($1::text IS NULL OR p.name ILIKE '%' || $1 || '%' OR p.sku ILIKE $1 || '%' OR p.barcode = $1 OR p.sap_code ILIKE $1 || '%')
+        WHERE ($1::text IS NULL OR p.name ILIKE '%' || $1 || '%' OR p.sku ILIKE $1 || '%' OR p.barcode = $1 OR p.sap_code ILIKE $1 || '%'
+               OR EXISTS (SELECT 1 FROM product_units bu WHERE bu.product_id = p.id AND bu.barcode = $1))
           AND ($2::boolean IS NULL OR p.is_active = $2)
         ORDER BY p.category NULLS LAST, p.name`,
       [search || null, active === undefined ? null : active === 'true', ctx().role],

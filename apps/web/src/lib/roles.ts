@@ -25,6 +25,8 @@ const P = {
   settingsManage: [],
   customersEdit: ['sales_manager', 'supervisor'],
   regionsCreate: ['sales_manager', 'supervisor'],
+  /** الباركود عمود خاص بالمحاسبة (والمندوب في تطبيقه) */
+  barcodeView: ['accountant'],
   productsEdit: ['sales_manager', 'storekeeper'],
   pricesEdit: ['sales_manager'],
   priceListsCreate: ['sales_manager'],

@@ -27,13 +27,13 @@ export const REFUND_METHOD: Record<string, string> = { credit: 'خصم من ال
 export const RETURN_KIND: Record<string, string> = { return: 'مرتجع', damage: 'تالف' };
 export const RETURN_STATUS: Record<string, string> = { pending: 'بانتظار الاعتماد', approved: 'معتمد', rejected: 'مرفوض' };
 export const EINV_STATUS: Record<string, string> = { pending: 'بانتظار الإرسال', accepted: 'مقبولة', failed: 'فشل الإرسال', skipped: 'لم تُرسل (ملغاة)' };
-export const WAREHOUSE_TYPE: Record<string, string> = { main: 'رئيسي', branch: 'فرعي', van: 'سيارة', damaged: 'توالف' };
+export const WAREHOUSE_TYPE: Record<string, string> = { main: 'رئيسي', branch: 'ثانوي', van: 'سيارة', damaged: 'توالف' };
 export const STOCK_DOC_TYPE: Record<string, string> = {
-  receipt: 'فاتورة شراء', purchase_return: 'مرتجع مشتريات', load: 'تحميل سيارة', unload: 'تفريغ سيارة', transfer: 'تحويل', adjustment: 'تسوية جرد', damage_writeoff: 'إتلاف',
+  receipt: 'استلام بضاعة', purchase_return: 'مرتجع مشتريات', load: 'تحميل سيارة', unload: 'تفريغ سيارة', transfer: 'سحب من المستودع', adjustment: 'تسوية جرد', damage_writeoff: 'إتلاف',
 };
 export const ACCOUNT_TYPE: Record<string, string> = { asset: 'أصول', liability: 'خصوم', equity: 'حقوق ملكية', revenue: 'إيرادات', expense: 'مصاريف' };
 export const SOURCE_TYPE: Record<string, string> = {
-  invoice: 'فاتورة مبيعات', return: 'مرتجع', damage: 'تالف', payment: 'سند قبض', settlement: 'تسوية نقدية', receipt: 'فاتورة شراء', purchase_return: 'مرتجع مشتريات',
+  invoice: 'فاتورة مبيعات', return: 'مرتجع', damage: 'تالف', payment: 'سند قبض', settlement: 'تسوية نقدية', receipt: 'استلام بضاعة', purchase_return: 'مرتجع مشتريات',
   supplier_payment: 'سند صرف', supplier_opening: 'رصيد افتتاحي', expense: 'مصروف', expense_void: 'إلغاء مصروف',
   money_transfer: 'تحويل بين حسابات', cheque_clear: 'تحصيل/صرف شيك', cheque_bounce: 'ارتداد شيك',
   payroll: 'مسيّر رواتب', payroll_payment: 'دفع رواتب', employee_advance: 'سلفة موظف',
@@ -46,4 +46,9 @@ export const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأ
 export const ORDER_STATUS: Record<string, { label: string; tone: 'info' | 'ok' | 'neutral' | 'accent' }> = {
   pending_approval: { label: 'بانتظار موافقة المدير', tone: 'accent' },
   open: { label: 'مفتوحة', tone: 'info' }, fulfilled: { label: 'منفذة', tone: 'ok' }, cancelled: { label: 'ملغاة', tone: 'neutral' },
+};
+
+/** سبب حركة الصنف */
+export const MOVEMENT_TYPE: Record<string, string> = {
+  ...STOCK_DOC_TYPE, invoice: 'بيع', return: 'مرتجع من عميل', damage: 'تالف من عميل', invoice_cancel: 'إلغاء فاتورة',
 };

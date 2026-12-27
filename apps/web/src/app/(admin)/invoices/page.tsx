@@ -2,9 +2,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Combobox } from '@/components/combobox';
 import { EInvoiceBadge } from '@/components/invoice-doc';
-import { Badge, Button, Card, EmptyState, ErrorBox, Loading, Money, PageHeader, SearchInput, TableWrap } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, ErrorBox, Loading, Money, PageHeader, TableWrap } from '@/components/ui';
 import { qs } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useReps } from '@/lib/data';
@@ -31,39 +30,31 @@ export default function InvoicesPage() {
   const customers = useApi<any[]>('/customers');
   const { data, error, loading, reload } = useApi<any[]>(`/invoices${qs({ from, to, repId, customerId, paymentType, search: s, limit: PAGE, offset })}`);
   const sum = (k: string) => milliToStr((data ?? []).reduce((a, r) => a + toMilli(r[k]), 0n));
+  const filtered = !!(repId || customerId || paymentType || search);
   const reset = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setOffset(0); };
 
   return (
     <>
       <PageHeader title="فواتير المبيعات" subtitle="فواتير المندوبين من التطبيق، والفواتير اليدوية من المحاسب"
         actions={can(user?.role, 'invoicesEdit') && <Link href="/invoices/new"><Button icon="plus">فاتورة يدوية</Button></Link>} />
-      <Card className="mb-4" bodyClass="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-6">
+      <Card className="mb-4" bodyClass="grid gap-3 p-3 sm:grid-cols-2 lg:max-w-md">
         <label className="text-xs text-muted">من<input type="date" className="input mt-1" value={from} onChange={(e) => reset(setFrom)(e.target.value)} /></label>
         <label className="text-xs text-muted">إلى<input type="date" className="input mt-1" value={to} onChange={(e) => reset(setTo)(e.target.value)} /></label>
-        <label className="text-xs text-muted">المندوب
-          <select className="input mt-1" value={repId} onChange={(e) => reset(setRep)(e.target.value)}>
-            <option value="">الكل</option>{reps.data?.map((r) => <option key={r.id} value={r.id}>{r.full_name}</option>)}
-          </select>
-        </label>
-        <label className="text-xs text-muted">العميل
-          <div className="mt-1 flex gap-1">
-            <Combobox className="flex-1" items={[{ id: '', label: 'كل العملاء' }, ...(customers.data ?? []).map((c) => ({ id: c.id, label: c.name, sub: c.code }))]} value={customerId} onChange={reset(setCustomer)} placeholder="كل العملاء" />
-          </div>
-        </label>
-        <label className="text-xs text-muted">الدفع
-          <select className="input mt-1" value={paymentType} onChange={(e) => reset(setPT)(e.target.value)}>
-            <option value="">الكل</option><option value="cash">نقدي</option><option value="credit">آجل</option>
-          </select>
-        </label>
-        <label className="text-xs text-muted">بحث<SearchInput className="mt-1" value={search} onChange={reset(setSearch)} placeholder="رقم أو اسم" /></label>
       </Card>
       {error && <ErrorBox message={error} retry={reload} />}
-      {loading && !data ? <Loading /> : data && (data.length === 0 ? <Card><EmptyState title="لا توجد فواتير في هذه الفترة" icon="invoice" /></Card> : (
+      {loading && !data ? <Loading /> : data && (data.length === 0 && !filtered ? <Card><EmptyState title="لا توجد فواتير في هذه الفترة" icon="invoice" /></Card> : (
         <>
           <TableWrap tall>
             <table className="tbl">
               <thead>
-                <tr><th>الرقم</th><th>التاريخ</th><th>العميل</th><th>المندوب</th><th>الدفع</th><th className="n">الصافي</th><th className="n">الضريبة</th><th className="n">المجموع</th><th className="n">المدفوع</th><th>الفوترة</th></tr>
+                <tr>
+                  <th><div>الرقم</div><input className={`th-filter ${search ? 'on' : ''}`} value={search} onChange={(e) => reset(setSearch)(e.target.value)} placeholder="رقم أو اسم" aria-label="بحث برقم الفاتورة أو اسم العميل" /></th>
+                  <th>التاريخ</th>
+                  <th><div>العميل</div><select className={`th-filter ${customerId ? 'on' : ''}`} value={customerId} onChange={(e) => reset(setCustomer)(e.target.value)} aria-label="فلترة العميل"><option value="">الكل</option>{customers.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></th>
+                  <th><div>المندوب</div><select className={`th-filter ${repId ? 'on' : ''}`} value={repId} onChange={(e) => reset(setRep)(e.target.value)} aria-label="فلترة المندوب"><option value="">الكل</option>{reps.data?.map((r) => <option key={r.id} value={r.id}>{r.full_name}</option>)}</select></th>
+                  <th><div>الدفع</div><select className={`th-filter ${paymentType ? 'on' : ''}`} value={paymentType} onChange={(e) => reset(setPT)(e.target.value)} aria-label="فلترة الدفع"><option value="">الكل</option><option value="cash">نقدي</option><option value="credit">آجل</option></select></th>
+                  <th className="n">الصافي</th><th className="n">الضريبة</th><th className="n">المجموع</th><th className="n">المدفوع</th><th>الفوترة</th>
+                </tr>
               </thead>
               <tbody>
                 {data.map((i) => (
@@ -87,7 +78,7 @@ export default function InvoicesPage() {
             </table>
           </TableWrap>
           <div className="mt-3 flex items-center justify-between text-sm text-muted">
-            <span>عرض <span className="num">{offset + 1}–{offset + data.length}</span></span>
+            <span>عرض <span className="num">{data.length ? offset + 1 : 0}–{offset + data.length}</span>{filtered && <button type="button" className="ms-3 text-xs font-medium text-brand-fg hover:underline" onClick={() => { setRep(''); setCustomer(''); setPT(''); setSearch(''); setOffset(0); }}>مسح الفلترة</button>}</span>
             <div className="flex gap-2">
               <Button size="sm" variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>السابق</Button>
               <Button size="sm" variant="secondary" disabled={data.length < PAGE} onClick={() => setOffset(offset + PAGE)}>التالي</Button>

@@ -5,8 +5,9 @@ import { useToast } from '@/components/toast';
 import { Badge, Button, Card, ErrorBox, Field, Loading, Money, PageHeader, Qty } from '@/components/ui';
 import { errMsg, patch, post, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { usePriceLists, useTaxCategories } from '@/lib/data';
-import { fmtDecimal, fmtQty } from '@/lib/format';
+import { usePriceLists, useSettings, useTaxCategories } from '@/lib/data';
+import { fmtDecimal, fmtMoney, fmtQty } from '@/lib/format';
+import { linkPrices, priceParts } from '@/lib/pack';
 import { useApi } from '@/lib/hooks';
 import { can } from '@/lib/roles';
 
@@ -17,6 +18,7 @@ export default function ProductDetailPage() {
   const { data: p, error, loading, setData } = useApi<any>(`/products/${id}`);
   const tax = useTaxCategories();
   const lists = usePriceLists();
+  const incl = !!useSettings().data?.prices_include_tax;
   const canEdit = can(user?.role, 'productsEdit');
   const canPrice = can(user?.role, 'pricesEdit');
   const [f, setF] = useState<any>(null);
@@ -37,6 +39,7 @@ export default function ProductDetailPage() {
 
   if (error) return <ErrorBox message={error} />;
   if (loading || !p || !f) return <Loading />;
+  const rate = tax.data?.find((t) => t.id === f.taxCategoryId)?.rate ?? '0';
   const original = Object.fromEntries(p.prices.map((x: any) => [`${x.price_list_id}|${x.unit_id}`, x.price]));
   const changed = Object.entries(prices).filter(([k, v]) => v !== '' && v !== original[k]);
 
@@ -84,7 +87,7 @@ export default function ProductDetailPage() {
           )}
         </Card>
 
-        <Card title="الأسعار" subtitle={canPrice ? 'عدّل الأسعار ثم احفظ — تسري على الفواتير الجديدة' : 'تعديل الأسعار لمدير المبيعات'} className="xl:col-span-2" bodyClass="overflow-x-auto p-0">
+        <Card title="الأسعار" subtitle={canPrice ? 'اكتب سعر الحبة أو الكرتونة والثاني بينحسب لحاله. الأسعار تسري على الفواتير الجديدة' : 'تعديل الأسعار لمدير المبيعات'} className="xl:col-span-2" bodyClass="overflow-x-auto p-0">
           <table className="tbl">
             <thead><tr><th>قائمة الأسعار</th>{p.units.map((u: any) => <th key={u.id} className="n">{u.name}</th>)}</tr></thead>
             <tbody>
@@ -97,8 +100,9 @@ export default function ProductDetailPage() {
                       <td key={u.id} className="n">
                         {canPrice ? (
                           <input className={`input w-28 ${prices[k] !== original[k] && prices[k] ? 'border-accent' : ''}`} dir="ltr" inputMode="decimal" placeholder="—"
-                            aria-label={`سعر ${u.name} — ${l.name}`} value={prices[k] ?? ''} onChange={(e) => setPrices({ ...prices, [k]: e.target.value })} />
+                            aria-label={`سعر ${u.name} — ${l.name}`} value={prices[k] ?? ''} onChange={(e) => setPrices(linkPrices(prices, p.units.map((x: any) => ({ key: `${l.id}|${x.id}`, factor: x.factor, isBase: x.is_base })), k, e.target.value))} />
                         ) : original[k] ? <Money v={original[k]} /> : <span className="text-faint">—</span>}
+                        {prices[k] && <div className="mt-1 text-xs text-muted">مع الضريبة <span className="num font-semibold text-fg">{fmtMoney(priceParts(prices[k], rate, incl).total)}</span></div>}
                       </td>
                     );
                   })}

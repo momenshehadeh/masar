@@ -2,13 +2,14 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Combobox } from '@/components/combobox';
+import { LineCalc } from '@/components/stock-lines';
 import { useToast } from '@/components/toast';
 import { Button, Card, ErrorBox, Field, Loading, Money, PageHeader } from '@/components/ui';
 import { errMsg, post } from '@/lib/api';
 import { Product, usePriceLists, useProducts, useSettings, useUsers, useWarehouses } from '@/lib/data';
 import { todayISO } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
-import { divRound, milliToStr, toMilli } from '@/lib/money';
+import { divRound, estimateLine, milliToStr, toMilli } from '@/lib/money';
 
 interface Line { key: number; productId: string; unitId: string; qty: string; unitPrice: string; discountPct: string }
 let seq = 0;
@@ -171,7 +172,7 @@ function ManualInvoiceForm() {
                 return (
                   <div key={l.key} className="grid items-end gap-2 sm:grid-cols-12">
                     <div className="sm:col-span-4">
-                      <Combobox items={products.data!.map((x) => ({ id: x.id, label: x.name, sub: x.sku }))} value={l.productId} ariaLabel="الصنف"
+                      <Combobox items={products.data!.map((x) => ({ id: x.id, label: x.name, sub: x.sku, search: [x.sap_code, x.barcode, ...(x.units ?? []).map((u) => u.barcode)].filter(Boolean).join(' ') }))} value={l.productId} ariaLabel="الصنف"
                         onChange={(id) => { const np = products.data!.find((x) => x.id === id); set(l.key, { productId: id, unitId: np?.units?.find((u) => u.isBase)?.id ?? '', unitPrice: '' }); }} />
                     </div>
                     <select className="input sm:col-span-2" value={l.unitId} onChange={(e) => set(l.key, { unitId: e.target.value, unitPrice: '' })} aria-label="الوحدة">
@@ -181,6 +182,8 @@ function ManualInvoiceForm() {
                     <input className="input num sm:col-span-2" inputMode="decimal" value={l.unitPrice} onChange={(e) => set(l.key, { unitPrice: e.target.value })} aria-label="السعر" placeholder={listPrice || 'السعر'} />
                     <input className="input num sm:col-span-2" inputMode="decimal" value={l.discountPct} onChange={(e) => set(l.key, { discountPct: e.target.value })} aria-label="الخصم %" placeholder="خصم %" />
                     <Button type="button" variant="ghost" icon="x" className="sm:col-span-1" aria-label="حذف السطر" onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((x) => x.key !== l.key) : [blank()]))} />
+                    {p && <div className="sm:col-span-12"><LineCalc p={p} unitId={l.unitId} qty={l.qty} price={l.unitPrice || listPrice}
+                      tax={milliToStr(estimateLine(l.qty || '0', l.unitPrice || listPrice || '0', l.discountPct || '0', p.tax_rate, includeTax).total)} /></div>}
                   </div>
                 );
               })}

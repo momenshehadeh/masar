@@ -26,7 +26,7 @@ export default function StockDocumentPage() {
         </Card>
         <Card title="الأسطر" bodyClass="p-0 overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th>الرمز</th><th>الصنف</th><th className="n">الكمية</th><th className="n">بالوحدة الأساسية</th><th className="n">تكلفة الوحدة الأساسية</th><th>الدفعة</th><th>الانتهاء</th></tr></thead>
+            <thead><tr><th>الرمز</th><th>الصنف</th><th className="n">الكمية</th><th className="n">بالوحدة الأساسية</th><th className="n">تكلفة الوحدة الأساسية</th><th>الدفعة</th><th>الإنتاج</th><th>الانتهاء</th></tr></thead>
             <tbody>
               {d.lines.map((l: any, i: number) => (
                 <tr key={i}>
@@ -36,6 +36,7 @@ export default function StockDocumentPage() {
                   <td className="n"><Qty v={l.base_qty} /></td>
                   <td className="n"><span className="num">{fmtDecimal(l.unit_cost, 4)}</span></td>
                   <td>{l.batch_no ? <Badge tone="info"><span className="num">{l.batch_no}</span></Badge> : '—'}</td>
+                  <td><span className="num">{l.production_date ? fmtDate(l.production_date) : '—'}</span></td>
                   <td><span className="num">{l.expiry_date ? fmtDate(l.expiry_date) : '—'}</span></td>
                 </tr>
               ))}

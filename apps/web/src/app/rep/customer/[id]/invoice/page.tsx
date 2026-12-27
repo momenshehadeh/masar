@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Icon } from '@/components/icons';
+import { matches } from '@/components/col-filter';
 import { SignaturePad } from '@/components/signature-pad';
 import { Badge, Button, cx, EmptyState, ErrorBox, Loading, Money, Num, SearchInput } from '@/components/ui';
 import { errMsg, post } from '@/lib/api';
@@ -11,6 +12,7 @@ import { Settings } from '@/lib/data';
 import { fmtDecimal, fmtQty } from '@/lib/format';
 import { getPosition, uuid } from '@/lib/geo';
 import { useApi } from '@/lib/hooks';
+import { priceParts } from '@/lib/pack';
 import { estimateLine, milliToStr, sumEst, toMilli } from '@/lib/money';
 
 interface CatUnit { unitId: string; name: string; factor: string; isBase: boolean; price: string | null }
@@ -68,8 +70,7 @@ export default function RepInvoicePage() {
   const discBad = lines.some((x) => Number(x.l.discountPct || 0) > maxDisc);
 
   const filtered = useMemo(() => {
-    const t = search.trim().toLowerCase();
-    return (catalog.data ?? []).filter((p) => !t || p.name.toLowerCase().includes(t) || p.sku.toLowerCase().includes(t) || !!p.sap_code?.toLowerCase().includes(t) || p.barcode === t);
+    return (catalog.data ?? []).filter((p) => !search.trim() || matches(`${p.name} ${p.sku} ${p.sap_code ?? ''} ${p.barcode ?? ''}`, search));
   }, [catalog.data, search]);
 
   const setLine = (pid: string, patch: Partial<CartLine>) => {
@@ -126,6 +127,7 @@ export default function RepInvoicePage() {
                 const maxUnits = (vanBase * 1000n) / toMilli(unit.factor);
                 const inCart = line && toMilli(line.qty) > 0n;
                 const out = vanBase <= 0n;
+                const full = unit.price ? priceParts(unit.price, p.tax_rate, incl) : null;
                 return (
                   <li key={p.id} className={cx('card p-3.5', inCart && 'border-brand-fg ring-1 ring-brand-fg/30', out && 'opacity-55')}>
                     <div className="flex items-start justify-between gap-2">
@@ -134,8 +136,9 @@ export default function RepInvoicePage() {
                         <div className="text-xs text-muted"><Num>{p.sku}</Num> · {out ? <span className="text-bad">غير متوفر في السيارة</span> : <>في السيارة <Num>{fmtQty(p.van_qty)}</Num> {p.base_unit}</>}</div>
                       </div>
                       <div className="text-left">
-                        {unit.price ? <Money v={unit.price} strong /> : <span className="text-xs text-bad">بدون سعر</span>}
-                        <div className="text-[0.7rem] text-muted">لكل {unit.name}</div>
+                        {full ? <Money v={full.total} strong /> : <span className="text-xs text-bad">بدون سعر</span>}
+                        <div className="text-[0.7rem] text-muted">{unit.name} مع الضريبة</div>
+                        {full && <div className="text-[0.7rem] text-muted"><Money v={full.net} /> + ضريبة <Money v={full.tax} /></div>}
                       </div>
                     </div>
                     {!out && (
@@ -151,6 +154,7 @@ export default function RepInvoicePage() {
                         <Stepper value={line?.qty ?? ''} onChange={(v) => setLine(p.id, { qty: v, unitId: unit.unitId })} max={maxUnits} />
                       </div>
                     )}
+                    {p.barcode && <div className="mt-2 border-t border-line pt-1.5 text-xs text-muted">الباركود <Num>{p.barcode}</Num></div>}
                   </li>
                 );
               })}

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Me, useAuth } from '@/lib/auth';
 import { DEMO } from '@/lib/demo';
 import { can, Perm, ROLE_LABEL } from '@/lib/roles';
+import { CartonCalc } from './carton-calc';
 import { Icon } from './icons';
 import { Logo } from './logo';
 import { cx, Spinner } from './ui';
@@ -33,6 +34,8 @@ const NAV: Group[] = [
       { href: '/products', label: 'الأصناف', icon: 'tag' },
       { href: '/stock', label: 'أرصدة المخزون', icon: 'box', match: '/stock$' },
       { href: '/stock/warehouses', label: 'المستودعات والسيارات', icon: 'warehouse', perm: 'warehousesView' },
+      { href: '/stock/movements', label: 'حركات الأصناف', icon: 'refresh', perm: 'stockDocs' },
+      { href: '/stock/report', label: 'تقرير المخزون', icon: 'chart', perm: 'stockDocs' },
       { href: '/stock/documents', label: 'مستندات المخزون', icon: 'list', perm: 'stockDocs' },
       { href: '/stock/expiring', label: 'قريبة الانتهاء', icon: 'clock', perm: 'expiringView' },
     ],
@@ -40,7 +43,7 @@ const NAV: Group[] = [
   {
     label: 'المشتريات',
     items: [
-      { href: '/purchases', label: 'فواتير الشراء', icon: 'invoice', perm: 'purchasesView' },
+      { href: '/purchases', label: 'استلام البضاعة', icon: 'invoice', perm: 'purchasesView' },
       { href: '/suppliers', label: 'الموردون', icon: 'truck', perm: 'purchasesView' },
       { href: '/supplier-payments', label: 'سندات الصرف', icon: 'cash', perm: 'purchasesView' },
       { href: '/reports/ap-aging', label: 'أعمار ذمم الموردين', icon: 'clock', perm: 'purchasesView' },
@@ -139,6 +142,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [calc, setCalc] = useState(false);
 
   useEffect(() => {
     if (!ready) return;
@@ -171,6 +175,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <div className="truncate text-xs text-muted">{user.tenant_name}</div>
         </div>
       </div>
+      <button type="button" onClick={() => { setOpen(false); setCalc(true); }}
+        className="mx-3 mb-3 flex items-center justify-center gap-2 rounded-lg border border-line-strong py-2 text-sm font-medium hover:bg-surface-3">
+        <Icon name="calculator" size={17} className="text-brand-fg" /> حاسبة الكرتونة
+      </button>
       <div className="flex-1 space-y-3 overflow-y-auto px-3 pb-4">
         {groups.map((g, gi) => (
           <div key={gi}>
@@ -221,10 +229,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <button onClick={() => setOpen(true)} className="-ms-2 rounded-lg p-2 hover:bg-surface-3" aria-label="القائمة"><Icon name="menu" size={22} /></button>
           <Logo size={26} />
           <span className="font-bold">مسار</span>
-          <span className="truncate text-xs text-muted">{user.tenant_name}</span>
+          <span className="min-w-0 flex-1 truncate text-xs text-muted">{user.tenant_name}</span>
+          <button onClick={() => setCalc(true)} className="-me-2 rounded-lg p-2 hover:bg-surface-3" aria-label="حاسبة الكرتونة"><Icon name="calculator" size={20} /></button>
         </header>
         <main className="print-area mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-6 lg:py-7">{(() => { const a = pageAccess(user, pathname); return a === 'ok' ? children : <NoAccess reason={a} />; })()}</main>
       </div>
+      {calc && <CartonCalc onClose={() => setCalc(false)} />}
     </div>
   );
 }

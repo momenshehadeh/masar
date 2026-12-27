@@ -13,6 +13,7 @@ import { PaymentsService } from '../sales/payments.service';
 import { ReturnsService } from '../sales/returns.service';
 import { StockController } from '../stock/stock.controller';
 import { StockDocsService } from '../stock/stock-docs.service';
+import { StockReportsService } from '../stock/stock-reports.service';
 
 const STAFF: Role[] = ['sales_manager', 'supervisor', 'accountant', 'storekeeper'];
 const MAX_ROWS = 60;
@@ -131,21 +132,21 @@ const TOOLS = [
     description: 'Warehouses and rep vans with their ids, types and assigned reps.',
     input: z.object({}),
     roles: STAFF,
-    run: (_, d) => new StockController(d.stockDocs).warehouses(),
+    run: (_, d) => new StockController(d.stockDocs, new StockReportsService()).warehouses(),
   }),
   tool({
     name: 'stock_balances',
     description: 'Quantity on hand per product (and batch), optionally for one warehouse or van. Includes average cost and value.',
     input: z.object({ warehouse_id: uuid.optional() }),
     roles: STAFF,
-    run: (i, d) => new StockController(d.stockDocs).balances(i.warehouse_id),
+    run: (i, d) => new StockController(d.stockDocs, new StockReportsService()).balances(i.warehouse_id),
   }),
   tool({
     name: 'expiring_stock',
     description: 'Batches that expire within the given number of days, per warehouse.',
     input: z.object({ days: z.number().int().min(1).max(3650) }),
     roles: STAFF,
-    run: (i, d) => new StockController(d.stockDocs).expiring(String(i.days)),
+    run: (i, d) => new StockController(d.stockDocs, new StockReportsService()).expiring(String(i.days)),
   }),
   tool({
     name: 'van_reconciliation',

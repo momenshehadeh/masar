@@ -25,7 +25,7 @@ export const receiptSchema = z.object({
   inputTax: zNonNeg.optional(),
   docDate: z.string().datetime().optional(),
   dueDate: zDate.optional(),
-  lines: z.array(line.extend({ unitCost: zNonNeg, batchNo: z.string().optional(), expiryDate: zDate.optional() })).min(1),
+  lines: z.array(line.extend({ unitCost: zNonNeg, batchNo: z.string().optional(), expiryDate: zDate.optional(), productionDate: zDate.optional() })).min(1),
 }).refine((v) => v.supplierId || v.supplierName, { message: 'المورد مطلوب', path: ['supplierId'] });
 
 /** مرتجع مشتريات: إرجاع بضاعة للمورد بسعر الشراء، ينقص المخزون وذمته */
@@ -61,7 +61,8 @@ export class StockDocsService {
 
   async receipt(input: z.infer<typeof receiptSchema>) {
     const wh = await this.stock.warehouse(input.warehouseId);
-    if (!StockService.valued(wh) || wh.type === 'van') throw new AppError('WAREHOUSE_TYPE', 'الاستلام يكون لمستودع رئيسي أو فرعي فقط');
+    // المستودع الثانوي ليس له مورد: بضاعته تأتي سحباً من المستودع الرئيسي
+    if (wh.type !== 'main') throw new AppError('WAREHOUSE_TYPE', 'استلام البضاعة من المورد يكون على المستودع الرئيسي. المستودع الثانوي يُعبّأ بسحب من الرئيسي');
     const supplier = input.supplierId ? await lockSupplier(input.supplierId) : null;
     const supplierName = supplier?.name ?? input.supplierName!;
     const number = await nextNumber(SEQ.receipt);
@@ -73,15 +74,16 @@ export class StockDocsService {
       const baseQty = toBase(l.qty, u.factor);
       const baseCost = r6(D(l.unitCost).div(u.factor));
       let batchId: string | null = null;
+      if (l.productionDate && l.expiryDate && l.productionDate > l.expiryDate) throw new AppError('DATES_INVALID', `تاريخ الإنتاج بعد تاريخ الانتهاء للصنف ${u.productName}`);
       if (u.trackBatches) {
         if (!l.batchNo || !l.expiryDate) throw new AppError('BATCH_REQUIRED', `رقم الدفعة وتاريخ الانتهاء مطلوبان للصنف ${u.productName}`);
-        batchId = await this.stock.upsertBatch(u.productId, l.batchNo, l.expiryDate);
+        batchId = await this.stock.upsertBatch(u.productId, l.batchNo, l.expiryDate, l.productionDate);
       }
       const amount = r3(D(l.qty).mul(l.unitCost));
       const tax = r3(amount.mul(u.taxRate).div(100));
       await this.stock.costIn(u.productId, baseQty, baseCost);
       await this.stock.add(wh.id, u.productId, batchId, baseQty, baseCost, { type: 'receipt', id: doc.id });
-      await this.insertLine(doc.id, u.productId, u.unitId, l.qty, baseQty, baseCost, batchId, u.taxRate, tax);
+      await this.insertLine(doc.id, u.productId, u.unitId, l.qty, baseQty, baseCost, batchId, u.taxRate, tax, l.productionDate);
       total = total.add(amount);
       lineTax = lineTax.add(tax);
     }
@@ -226,7 +228,7 @@ export class StockDocsService {
          LEFT JOIN users u ON u.id = d.created_by
         WHERE ($1::text IS NULL OR d.type = $1) AND ($2::uuid IS NULL OR d.from_warehouse_id = $2 OR d.to_warehouse_id = $2)
         ORDER BY d.doc_date DESC, d.number DESC LIMIT $3`,
-      [f.type ?? null, f.warehouseId ?? null, f.limit ?? 100],
+      [f.type ?? null, f.warehouseId ?? null, f.limit ?? 500],
     );
   }
 
@@ -241,7 +243,8 @@ export class StockDocsService {
     if (!d) throw notFound('المستند');
     const lines = await q(
       `SELECT l.product_id, p.sku, p.name AS product_name, u.name AS unit_name, l.qty, l.base_qty, l.unit_cost, l.tax_rate, l.tax_amount,
-              round(abs(l.base_qty) * l.unit_cost, 3) AS amount, b.batch_no, b.expiry_date
+              round(abs(l.base_qty) * l.unit_cost, 3) AS amount, b.batch_no, b.expiry_date,
+              coalesce(l.production_date, b.production_date) AS production_date
          FROM stock_document_lines l JOIN products p ON p.id = l.product_id JOIN product_units u ON u.id = l.unit_id
          LEFT JOIN batches b ON b.id = l.batch_id WHERE l.document_id = $1 ORDER BY p.name`,
       [id],
@@ -263,11 +266,11 @@ export class StockDocsService {
   }
 
   private async insertLine(docId: string, productId: string, unitId: string, qty: string, baseQty: Decimal, unitCost: Decimal, batchId: string | null,
-    taxRate: Num = 0, taxAmount: Num = 0) {
+    taxRate: Num = 0, taxAmount: Num = 0, productionDate: string | null = null) {
     await q(
-      `INSERT INTO stock_document_lines(tenant_id, document_id, product_id, unit_id, qty, base_qty, unit_cost, batch_id, tax_rate, tax_amount)
-       VALUES (app_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [docId, productId, unitId, qty, s3(baseQty), s6(unitCost), batchId, String(taxRate), s3(taxAmount)],
+      `INSERT INTO stock_document_lines(tenant_id, document_id, product_id, unit_id, qty, base_qty, unit_cost, batch_id, tax_rate, tax_amount, production_date)
+       VALUES (app_tenant_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [docId, productId, unitId, qty, s3(baseQty), s6(unitCost), batchId, String(taxRate), s3(taxAmount), productionDate],
     );
   }
 }

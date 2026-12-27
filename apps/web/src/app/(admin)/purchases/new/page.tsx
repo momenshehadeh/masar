@@ -24,7 +24,7 @@ function PurchaseForm() {
   const whs = useWarehouses();
   const products = useProducts('?active=true');
   const suppliers = useSuppliers();
-  const targets = (whs.data ?? []).filter((w) => (w.type === 'main' || w.type === 'branch') && w.is_active);
+  const targets = (whs.data ?? []).filter((w) => w.type === 'main' && w.is_active);
   const [f, setF] = useState({ supplierId: params.get('supplier') ?? '', warehouseId: '', reference: '', docDate: todayISO(), dueDate: '', notes: '' });
   const [lines, setLines] = useState<StockLine[]>([newLine()]);
   const [busy, setBusy] = useState(false);
@@ -57,23 +57,23 @@ function PurchaseForm() {
       const r = await post('/purchases', {
         supplierId: f.supplierId, warehouseId: f.warehouseId, reference: f.reference || undefined, notes: f.notes || undefined,
         docDate: sameDay ? undefined : new Date(`${f.docDate}T09:00:00`).toISOString(), dueDate: f.dueDate || undefined,
-        lines: lines.map((l) => ({ productId: l.productId, unitId: l.unitId || undefined, qty: l.qty, unitCost: l.unitCost, batchNo: l.batchNo || undefined, expiryDate: l.expiryDate || undefined })),
+        lines: lines.map((l) => ({ productId: l.productId, unitId: l.unitId || undefined, qty: l.qty, unitCost: l.unitCost, batchNo: l.batchNo || undefined, expiryDate: l.expiryDate || undefined, productionDate: l.productionDate || undefined })),
       });
-      toast.success(`تم تسجيل فاتورة الشراء ${r.number}`);
+      toast.success(`تم تسجيل استلام البضاعة ${r.number}`);
       router.push(`/purchases/${r.id}`);
     } catch (err) { setError(errMsg(err)); setBusy(false); }
   }
 
   return (
     <>
-      <PageHeader title="فاتورة شراء جديدة" back="/purchases" subtitle="البضاعة تدخل المستودع، ويتحدّث متوسط التكلفة، وتُسجَّل القيمة على ذمة المورد" />
+      <PageHeader title="استلام بضاعة من مورد" back="/purchases" subtitle="البضاعة تدخل المستودع، ويتحدّث متوسط التكلفة، وتُسجَّل القيمة على ذمة المورد" />
       <form onSubmit={submit} className="space-y-5">
         {error && <ErrorBox message={error} />}
         <Card bodyClass="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="المورد" required hint={sup ? <>المستحق له حالياً <Money v={sup.balance} cur /></> : <button type="button" className="text-brand-fg hover:underline" onClick={() => setNewSupplier(true)}>+ مورد جديد</button>}>
             <Combobox items={(suppliers.data ?? []).map((s) => ({ id: s.id, label: s.name, sub: s.code }))} value={f.supplierId} onChange={(id) => setF({ ...f, supplierId: id })} ariaLabel="المورد" required />
           </Field>
-          <Field label="المستودع المستلم" required>
+          <Field label="المستودع المستلم" required hint="المورد بيسلّم المستودع الرئيسي. الثانوي بيتعبّى بـ«سحب من المستودع»">
             <select className="input" value={f.warehouseId} onChange={(e) => setF({ ...f, warehouseId: e.target.value })} required>
               {targets.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
@@ -94,7 +94,7 @@ function PurchaseForm() {
             <span>الضريبة <Money v={totals.tax} cur /></span>
             <span>الإجمالي <Money v={totals.total} cur strong /></span>
           </div>
-          <Button type="submit" loading={busy} icon="check" size="lg">حفظ فاتورة الشراء</Button>
+          <Button type="submit" loading={busy} icon="check" size="lg">حفظ الاستلام</Button>
         </div>
       </form>
       {newSupplier && <SupplierModal onClose={() => setNewSupplier(false)} onDone={(s) => { setNewSupplier(false); suppliers.reload(); setF((x) => ({ ...x, supplierId: s.id })); }} />}

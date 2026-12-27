@@ -4,7 +4,8 @@ import { audit } from '../../common/audit';
 import { Roles } from '../../common/auth';
 import { ctx, q, q1 } from '../../common/db';
 import { forbidden, notFound } from '../../common/errors';
-import { zUuid, ZodPipe } from '../../common/zod';
+import { zDate, zUuid, ZodPipe } from '../../common/zod';
+import { CARTON_JOIN, StockReportsService } from './stock-reports.service';
 import { adjustmentSchema, receiptSchema, StockDocsService, transferSchema } from './stock-docs.service';
 
 const warehouseSchema = z.object({
@@ -16,9 +17,13 @@ const warehouseSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+const opt = <T extends z.ZodTypeAny>(s: T) => z.preprocess((v) => (v === '' ? undefined : v), s.optional());
+const reportQuery = z.object({ from: zDate, to: zDate, warehouseId: opt(zUuid) });
+const movementsQuery = reportQuery.extend({ productId: opt(zUuid), direction: opt(z.enum(['in', 'out'])) });
+
 @Controller()
 export class StockController {
-  constructor(private docs: StockDocsService) {}
+  constructor(private docs: StockDocsService, private reports: StockReportsService) {}
 
   @Get('warehouses')
   warehouses() {
@@ -67,7 +72,8 @@ export class StockController {
     // المندوب لا يرى التكلفة ولا قيمة المخزون
     const showCost = ctx().role !== 'rep';
     return q(
-      `SELECT sb.warehouse_id, w.name AS warehouse_name, p.id AS product_id, p.sku, p.name AS product_name, p.base_unit,
+      `SELECT sb.warehouse_id, w.name AS warehouse_name, p.id AS product_id, p.sku, p.barcode, p.sap_code, p.name AS product_name, p.base_unit,
+              big.name AS carton_unit, big.factor::text AS carton_factor,
               sum(sb.qty) AS qty,
               CASE WHEN $2 THEN pc.avg_cost END AS avg_cost,
               CASE WHEN $2 THEN round(sum(sb.qty) * coalesce(pc.avg_cost, 0), 3) END AS value,
@@ -79,8 +85,9 @@ export class StockController {
          JOIN warehouses w ON w.id = sb.warehouse_id
          LEFT JOIN batches b ON b.id = sb.batch_id
          LEFT JOIN product_costs pc ON pc.product_id = p.id
+         ${CARTON_JOIN}
         WHERE sb.qty > 0 AND ($1::uuid IS NULL OR sb.warehouse_id = $1)
-        GROUP BY sb.warehouse_id, w.name, p.id, p.sku, p.name, p.base_unit, pc.avg_cost
+        GROUP BY sb.warehouse_id, w.name, p.id, p.sku, p.barcode, p.sap_code, p.name, p.base_unit, big.name, big.factor, pc.avg_cost
         ORDER BY w.name, p.name`,
       [warehouseId ?? null, showCost],
     );
@@ -103,6 +110,20 @@ export class StockController {
         ORDER BY b.expiry_date`,
       [Math.min(Math.max(Number(days) || 30, 1), 3650), van],
     );
+  }
+
+  /** حركات الأصناف: متى دخل ومتى خرج، من وين ولوين، وبأي كمية. مع صنف محدد يظهر الرصيد بعد كل حركة */
+  @Get('stock/movements')
+  @Roles('storekeeper', 'supervisor', 'sales_manager', 'accountant')
+  movements(@Query(new ZodPipe(movementsQuery)) f: z.infer<typeof movementsQuery>) {
+    return this.reports.movements(f);
+  }
+
+  /** تقرير المخزون لمدة محددة (يُصدَّر إكسل من الواجهة) */
+  @Get('stock/report')
+  @Roles('storekeeper', 'supervisor', 'sales_manager', 'accountant')
+  report(@Query(new ZodPipe(reportQuery)) f: z.infer<typeof reportQuery>) {
+    return this.reports.report(f);
   }
 
   @Get('stock/documents')
